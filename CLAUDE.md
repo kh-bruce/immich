@@ -4,6 +4,8 @@ This is a fork of Immich v3.4.2 on branch `gopro`, adding GoPro features.
 
 - **Spec:** read `gopro/SPEC.md` first. It describes what the features do, and the user reviews it.
 - **Language:** reply to the user in Traditional Chinese.
+- **Progress:** `gopro/PART1.md` splits part 1 (server) into 4 steps and records their status. Do one step at a time and stop after it; the user wants to control token usage.
+- **Commit names:** start with the part and step from `gopro/PART1.md`, e.g. `part1 step1: GoPro parser (HiLight, GPS, sensor streams)`. Put the details in the body: what was added, how it was verified, and what is not done yet.
 - **Prototypes:** Python proof-of-concept code for GPMF parsing, sensor events and trail matching is in `gopro/poc/`. See its README.
 
 ## Dev stack
@@ -20,6 +22,7 @@ docker compose -f docker-compose.dev.yml -f docker-compose.gopro.yml up -d
 - `<home>\Downloads\quikdownloads` is mounted read-only at `/mnt/quikdownloads`.
 - Never write to it, move it or delete from it.
 - The dev library imports only the `fixed_quik*` folders.
+- `<home>\gopro_time_tools` is read-only too (user, 2026-12-03). The PoC scripts import `gopro_common.py` from it, so run Python with `-B` to keep it from writing `__pycache__` there.
 
 ## Gotchas
 
