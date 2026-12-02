@@ -61,18 +61,68 @@ const makeGps = (
   return points;
 };
 
-/** Accelerometer readings; `g` gives the size of the acceleration at time t. */
-const makeAccl = (seconds: number, g: (t: number) => number, rate = 200, from = 0): GoproSample[] => {
+/** Accelerometer readings at 200 per second; `g` gives the size of the acceleration at time t. */
+const makeAccl = (seconds: number, g: (t: number) => number, from = 0): GoproSample[] => {
   const samples: GoproSample[] = [];
-  for (let index = Math.round(from * rate); index < seconds * rate; index++) {
-    const t = index / rate;
+  for (let index = Math.round(from * 200); index < seconds * 200; index++) {
+    const t = index / 200;
     samples.push({ t, v: [0, 0, g(t) * GRAVITY] });
   }
   return samples;
 };
 
-const clockEachSecond = (seconds: number, scale = 1) =>
-  Array.from({ length: seconds }, (_, t) => ({ t, utc: START + t * scale * 1000, fix: 3 }));
+/** Gravity readings at 60 per second; `degrees` is how far the camera is tipped sideways at time t. */
+const makeGravity = (seconds: number, degrees: (t: number) => number): GoproSample[] => {
+  const samples: GoproSample[] = [];
+  for (let index = 0; index < seconds * 60; index++) {
+    const t = index / 60;
+    const radians = (degrees(t) * Math.PI) / 180;
+    samples.push({ t, v: [Math.sin(radians), Math.cos(radians), 0] });
+  }
+  return samples;
+};
+
+const clockEachSecond = (seconds: number) =>
+  Array.from({ length: seconds }, (_, t) => ({ t, utc: START + t * 1000, fix: 3 }));
+
+const FRAME_SECONDS = 1001 / 30_000;
+
+/**
+A time-lapse as the camera writes it: each frame has one GPS point, one clock reading and one accelerometer reading.
+`interval` is the real seconds between two frames. The first frame is taken at START.
+*/
+const makeTimeLapse = (
+  frames: number,
+  interval: number,
+  values: (frame: number) => Partial<GoproGpsPoint> = () => ({}),
+) => {
+  const gps: GoproGpsPoint[] = [];
+  let latitude = 50.1;
+  for (let frame = 0; frame < frames; frame++) {
+    const point = {
+      t: frame * FRAME_SECONDS,
+      latitude,
+      longitude: -122.95,
+      altitude: 700,
+      speed: 5,
+      speed3d: 5,
+      fix: 3,
+      dop: 1.5,
+      ...values(frame),
+    };
+    latitude += (point.speed * interval) / 111_195;
+    gps.push(point);
+  }
+  // as in real files: the first reading is behind, the last one repeats the one before it, and the rest are
+  // some hundredths of a second off
+  const gpsTimes = gps.map(({ t }, frame) => ({
+    t,
+    utc: frame === 0 ? START - 1400 : START + Math.min(frame, frames - 2) * interval * 1000 + [0, 35, 15][frame % 3],
+    fix: 3,
+  }));
+  const accl = gps.map(({ t }) => ({ t, v: [0, 0, GRAVITY] }));
+  return { duration: frames * FRAME_SECONDS, gps, gpsTimes, accl };
+};
 
 describe('mergeHilights', () => {
   it('should treat entries of the two lists within half a second as one HiLight', () => {
@@ -117,6 +167,15 @@ describe('usableGpsPoints', () => {
     const usable = usableGpsPoints(points);
     expect(usable).toHaveLength(points.length - 18);
     expect(usable.some((point) => point.t >= 5 && point.t < 6)).toBe(true);
+  });
+
+  it('should wait five real seconds in a time-lapse, not five seconds of video', () => {
+    // a frame every 2 seconds, and the fix arrives at frame 2
+    const { gps } = makeTimeLapse(30, 2, (frame) => ({ fix: frame < 2 ? 0 : 3 }));
+    const usable = usableGpsPoints(gps, 2 / FRAME_SECONDS);
+    // frames 2, 3 and 4 are within 5 seconds of the fix
+    expect(usable[0]).toBe(gps[5]);
+    expect(usable).toHaveLength(25);
   });
 });
 
@@ -250,10 +309,70 @@ describe('deriveGopro', () => {
   it('should not call an ordinary impact before a stop a crash', () => {
     const accl = makeAccl(15, (t) => (t >= 5 && t < 5.1 ? 5.5 : 1));
     const gps = makeGps(15, (t) => ({ speed: t < 5.1 ? 8 : 0 }));
-    const result = deriveGopro(makeRaw({ duration: 15, accl, gps, gpsTimes: clockEachSecond(15) }));
+    const gravity = makeGravity(15, () => 10);
+    const result = deriveGopro(makeRaw({ duration: 15, accl, gps, gravity, gpsTimes: clockEachSecond(15) }));
 
     expect(result.events.impacts).toHaveLength(1);
     expect(result.events.crashes).toEqual([]);
+  });
+
+  it('should report a crash when an ordinary impact throws the camera over', () => {
+    const accl = makeAccl(15, (t) => (t >= 5 && t < 5.1 ? 5.5 : 1));
+    // walking pace before the fall, as on a slow technical section
+    const gps = makeGps(15, (t) => ({ speed: t < 5.1 ? 1.5 : 0 }));
+    const gravity = makeGravity(15, (t) => (t >= 6 && t < 8 ? 40 : 10));
+    const result = deriveGopro(makeRaw({ duration: 15, accl, gps, gravity, gpsTimes: clockEachSecond(15) }));
+
+    expect(result.events.crashes).toEqual([{ t: result.events.impacts[0].t, g: 5.5, speedBefore: 1.5 }]);
+  });
+
+  it('should not call it a crash when the camera tilts long after the impact', () => {
+    const accl = makeAccl(20, (t) => (t >= 5 && t < 5.1 ? 5.5 : 1));
+    const gps = makeGps(20, (t) => ({ speed: t < 5.1 ? 8 : 0 }));
+    // the rider takes the helmet off ten seconds after stopping
+    const gravity = makeGravity(20, (t) => (t >= 15 ? 90 : 10));
+    const result = deriveGopro(makeRaw({ duration: 20, accl, gps, gravity, gpsTimes: clockEachSecond(20) }));
+    expect(result.events.crashes).toEqual([]);
+  });
+
+  it('should not call it a crash when the rider rides on after a moment', () => {
+    const accl = makeAccl(20, (t) => (t >= 5 && t < 5.1 ? 8 : 1));
+    const gps = makeGps(20, (t) => ({ speed: t >= 5.1 && t < 8 ? 0 : 8 }));
+    const result = deriveGopro(makeRaw({ duration: 20, accl, gps, gpsTimes: clockEachSecond(20) }));
+    expect(result.events.crashes).toEqual([]);
+  });
+
+  it('should find the stop of a rider who was already slow and slides on for a second', () => {
+    const accl = makeAccl(20, (t) => (t >= 5 && t < 5.1 ? 8 : 1));
+    const gps = makeGps(20, (t) => {
+      if (t < 6) {
+        return { speed: 1.6 };
+      }
+      return { speed: t < 7 ? 2 : 0 };
+    });
+    const result = deriveGopro(makeRaw({ duration: 20, accl, gps, gpsTimes: clockEachSecond(20) }));
+    expect(result.events.crashes).toHaveLength(1);
+  });
+
+  it('should count a crash when the video ends while the rider is still down', () => {
+    const accl = makeAccl(10, (t) => (t >= 5 && t < 5.1 ? 8 : 1));
+    const gps = makeGps(10, (t) => ({ speed: t < 5.1 ? 8 : 0 }));
+    const result = deriveGopro(makeRaw({ duration: 10, accl, gps, gpsTimes: clockEachSecond(10) }));
+    expect(result.events.crashes).toHaveLength(1);
+  });
+
+  it('should report the hits of one crash once, with the biggest of them', () => {
+    const accl = makeAccl(20, (t) => {
+      if (t >= 5 && t < 5.1) {
+        return 7;
+      }
+      return t >= 7 && t < 7.1 ? 10 : 1;
+    });
+    const gps = makeGps(20, (t) => ({ speed: t < 5.1 ? 8 : 0 }));
+    const result = deriveGopro(makeRaw({ duration: 20, accl, gps, gpsTimes: clockEachSecond(20) }));
+
+    expect(result.events.impacts).toHaveLength(2);
+    expect(result.events.crashes).toEqual([{ t: result.events.impacts[0].t, g: 10, speedBefore: 8 }]);
   });
 
   it('should not call an impact while standing still a crash', () => {
@@ -316,7 +435,7 @@ describe('deriveGopro', () => {
 
   it('should ignore telemetry from before the first frame and after the last of a trimmed file', () => {
     // hits half a second before the first frame and right after the last one
-    const accl = makeAccl(6, (t) => ((t >= -0.6 && t < -0.5) || (t >= 5.2 && t < 5.3) ? 8 : 1), 200, -1);
+    const accl = makeAccl(6, (t) => ((t >= -0.6 && t < -0.5) || (t >= 5.2 && t < 5.3) ? 8 : 1), -1);
     const gps = makeGps(6, (t) => ({ speed: t < 0 || t >= 5 ? 20 : 5 }), -1);
 
     const result = deriveGopro(makeRaw({ duration: 5, accl, gps, gpsTimes: clockEachSecond(5) }));
@@ -330,21 +449,89 @@ describe('deriveGopro', () => {
   });
 
   it('should recognise a time-lapse and scale distance and time to real time', () => {
-    // one accelerometer reading per frame, and a minute of real time per second of video
-    const accl = makeAccl(2, (t) => (t >= 1 && t < 1.2 ? 8 : 0.1), 30);
-    const gps = makeGps(2);
-    const gpsTimes = clockEachSecond(2, 60);
-
-    const result = deriveGopro(makeRaw({ duration: 2, accl, gps, gpsTimes }));
+    // a frame every 2 seconds: a minute of real time per second of video
+    const result = deriveGopro(makeRaw(makeTimeLapse(60, 2)));
 
     expect(result.timeLapse).toBe(true);
     expect(result.events.airtime).toEqual([]);
     expect(result.events.impacts).toEqual([]);
-    expect(result.gpsTime).toEqual({ start: START, end: START + 120_000 });
-    // 5 m/s for most of two minutes
-    expect(result.gps!.distance).toBeGreaterThan(400);
-    expect(result.gps!.distance).toBeLessThanOrEqual(600);
+    // the clock readings are a little off, so the times are too
+    expect(Math.abs(result.gpsTime!.start - START)).toBeLessThan(100);
+    expect(Math.abs(result.gpsTime!.end - (START + 120_000))).toBeLessThan(300);
+    // 5 m/s from the first frame to the last one, 118 seconds later
+    expect(Math.abs(result.gps!.distance - 590)).toBeLessThan(3);
     expect(result.gps!.averageSpeed).toBe(5);
+  });
+
+  it('should scale a time-lapse of under a second of video too', () => {
+    // 21 frames are 0.7 seconds of video and 40 seconds of real time
+    const result = deriveGopro(makeRaw(makeTimeLapse(21, 2)));
+
+    expect(result.duration).toBeLessThan(1);
+    expect(result.timeLapse).toBe(true);
+    expect(Math.abs(result.gps!.distance - 200)).toBeLessThan(1);
+    expect(result.gps!.averageSpeed).toBe(5);
+    expect(Math.abs(result.gpsTime!.start - START)).toBeLessThan(100);
+    expect(Math.abs(result.gpsTime!.end - (START + 42_000))).toBeLessThan(150);
+  });
+
+  it('should keep every frame of a time-lapse as a track point', () => {
+    // one frame is fast and one is high; averaged with the frames around them, both would disappear
+    const timeLapse = makeTimeLapse(45, 2, (frame) => ({
+      speed: frame === 20 ? 11 : 5,
+      altitude: frame === 30 ? 760 : 700,
+    }));
+    const result = deriveGopro(makeRaw(timeLapse));
+
+    expect(result.track!.t).toHaveLength(45);
+    expect(result.track!.t[1]).toBeCloseTo(FRAME_SECONDS, 2);
+    expect(result.gps).toMatchObject({ maxSpeed: 11, maxAltitude: 760, minAltitude: 700 });
+    expect(result.track!.distance.at(-1)).toBe(result.gps!.distance);
+  });
+
+  it('should measure a time-lapse from the speed while its frames are close together', () => {
+    // standing still with a position that jumps 11 m back and forth
+    const timeLapse = makeTimeLapse(30, 2, (frame) => ({ speed: 0, latitude: 50.1 + (frame % 2) * 0.0001 }));
+    const result = deriveGopro(makeRaw(timeLapse));
+
+    expect(result.gps).toMatchObject({ distance: 0, maxSpeed: 0, averageSpeed: 0 });
+  });
+
+  it('should measure a time-lapse between the positions when its frames are far apart', () => {
+    // A frame every 10 seconds: the speed at the moment of a frame says little about the time in between.
+    // Here the readings say 0 m/s while the position moves 30 m north with each frame.
+    const timeLapse = makeTimeLapse(30, 10, (frame) => ({ speed: 0, latitude: 50.1 + (frame * 30) / 111_195 }));
+    const result = deriveGopro(makeRaw(timeLapse));
+
+    expect(result.gps!.distance).toBeCloseTo(29 * 30, 0);
+    expect(result.gps!.averageSpeed).toBeCloseTo(3, 1);
+  });
+
+  it('should average the altitude of a time-lapse over ten real seconds', () => {
+    // 20 m up in 30 seconds and down again; averaged over ten seconds of video, the hill would be under 10 m high
+    const timeLapse = makeTimeLapse(60, 2, (frame) => ({
+      altitude: 700 + Math.max(0, 20 - Math.abs(frame - 15) * (4 / 3)),
+    }));
+    const result = deriveGopro(makeRaw(timeLapse));
+
+    // the average takes a little off the top, and the last 3 m of a climb are not counted
+    expect(result.gps!.ascent).toBeGreaterThan(14);
+    expect(result.gps!.ascent).toBeLessThanOrEqual(20);
+    expect(result.gps!.descent).toBeCloseTo(result.gps!.ascent, 5);
+  });
+
+  it('should not take a clock that falls behind for a time-lapse', () => {
+    // as in real videos: the first reading is 1.3 seconds behind, and later one reading repeats the one before it
+    const gpsTimes = clockEachSecond(5).map((reading, index) => ({
+      ...reading,
+      utc: index === 0 ? START - 1300 : index === 2 ? START + 1000 : reading.utc,
+    }));
+    const result = deriveGopro(makeRaw({ duration: 5, gps: makeGps(5), gpsTimes, accl: makeAccl(5, () => 1) }));
+
+    expect(result.timeLapse).toBe(false);
+    expect(result.gpsTime).toEqual({ start: START, end: START + 5000 });
+    // 5 m/s from the first track point to the last one
+    expect(result.gps!.distance).toBeCloseTo(5 * (result.track!.t.at(-1)! - result.track!.t[0]), 0);
   });
 
   it('should not take a short clip with little telemetry for a time-lapse', () => {

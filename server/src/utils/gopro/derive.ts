@@ -13,7 +13,10 @@ export type GoproHilight = {
   type: string | null;
 };
 
-/** The GPS track, about three points per second. All arrays have the same length. */
+/**
+The GPS track, about three points per second. A time-lapse has one point per frame at most.
+All arrays have the same length.
+*/
 export type GoproTrack = {
   // seconds from the start of the video
   t: number[];
@@ -63,7 +66,7 @@ export type GoproEvents = {
   impacts: { t: number; g: number }[];
   // the loudest moments, in dBFS
   loud: { t: number; db: number }[];
-  // impacts that are followed by a stop; `speedBefore` is in m/s
+  // impacts that look like a fall; `g` is the biggest hit of the crash and `speedBefore` is in m/s
   crashes: { t: number; g: number; speedBefore: number }[];
 };
 
@@ -107,11 +110,15 @@ const SAME_HILIGHT_MS = 500;
 const MIN_CLOCK_FIX = 2;
 const MIN_TRACK_FIX = 3;
 const MAX_TRACK_DOP = 10;
+// The seconds in the next five values are real time. In a time-lapse, a second of video is many real seconds.
 // right after the fix arrives, position, altitude and speed jump around (speeds over 200 km/h were seen)
 const FIX_SETTLE_SECONDS = 5;
 const TRACK_POINTS_PER_SECOND = 3;
 // across a longer hole in the track, distance is measured between the positions instead of from the speed
 const TRACK_GAP_SECONDS = 2;
+// The frames of a time-lapse are always some seconds apart. Up to this far, the speed readings are still close enough
+// together to measure distance from them. It is not 2, so that a frame every 2 seconds is clearly on one side.
+const TIME_LAPSE_GAP_SECONDS = 2.5;
 // altitude is averaged over this long, and smaller ups and downs than the step are ignored
 const ALTITUDE_SMOOTH_SECONDS = 10;
 const ALTITUDE_STEP_METRES = 3;
@@ -130,14 +137,24 @@ const LOUD_COUNT = 5;
 const LOUD_MIN_GAP_SECONDS = 4;
 const AUDIO_SILENCE_DB = -100;
 
-// a crash: a big impact while moving, then nearly stopped soon after and staying so.
-// Checked on real videos: at the 4.5 g of an ordinary impact, three normal stops were flagged as well.
-const CRASH_MIN_G = 6.5;
-const CRASH_MIN_SPEED_BEFORE = 2.5;
+// A suspected crash is an impact while moving, after which the rider stays nearly stopped, with a sign of a fall:
+// either the impact is big, or the camera is thrown out of its usual position.
+// Tuned on videos whose crashes the user pointed out; missing a real crash is worse than flagging a stop.
+// GPS speed wobbles up to about 0.5 m/s at a standstill, and several real crashes happened at walking pace.
+const CRASH_MIN_SPEED_BEFORE = 0.8;
+// GPS speed lags about a second, so the second after the impact is looked at too
 const CRASH_LOOK_BACK_SECONDS = 2;
-const CRASH_STOP_SPEED = 1;
-const CRASH_STOP_WITHIN_SECONDS = 4;
-const CRASH_STOP_SECONDS = 3;
+const CRASH_LOOK_AHEAD_SECONDS = 1;
+// walking pace: a rider who gets up and picks up the bike still counts as stopped
+const CRASH_SLOW_SPEED = 1.7;
+const CRASH_SLOW_WITHIN_SECONDS = 4;
+const CRASH_SLOW_SECONDS = 6;
+// enough when the video ends while the rider is still down
+const CRASH_SLOW_SECONDS_AT_END = 3;
+const CRASH_BIG_G = 6.5;
+// degrees away from how the camera is usually held; normal stops stayed within 14
+const CRASH_MIN_LEAN = 20;
+const CRASH_LEAN_SECONDS = 4;
 // further impacts this soon after a crash belong to the same crash
 const CRASH_MERGE_SECONDS = 10;
 
@@ -183,17 +200,25 @@ export const mergeHilights = (raw: GoproRaw['hilights'], duration: number): Gopr
 
 /** Real seconds per second of video, measured with the GPS clock. 1 for a normal video. */
 const getTimeScale = (clock: GoproRaw['gpsTimes']) => {
-  // the first reading after the camera starts is not reliable
-  const readings = clock.length > 2 ? clock.slice(1) : clock;
-  if (readings.length < 2) {
+  // Two kinds of reading are behind the real time and are left out: the first one after the camera starts, and one
+  // that repeats the time of the reading before it. The last reading of a time-lapse always does that.
+  const readings = clock.filter((reading, index) => index > 0 && reading.utc > clock[index - 1].utc);
+
+  // Every reading is compared with the one half the video later, and the middle result counts.
+  // A time-lapse of under a second has a reading per frame, so a single late one would change the result a lot.
+  const half = Math.floor(readings.length / 2);
+  const rates: number[] = [];
+  for (let index = 0; half > 0 && index + half < readings.length; index++) {
+    const from = readings[index];
+    const to = readings[index + half];
+    if (to.t > from.t) {
+      rates.push((to.utc - from.utc) / 1000 / (to.t - from.t));
+    }
+  }
+  if (rates.length === 0) {
     return 1;
   }
-  const first = readings[0];
-  const last = readings.at(-1)!;
-  if (last.t - first.t < 1) {
-    return 1;
-  }
-  const scale = (last.utc - first.utc) / 1000 / (last.t - first.t);
+  const scale = median(rates);
   return scale >= TIME_LAPSE_MIN_SCALE ? scale : 1;
 };
 
@@ -205,8 +230,8 @@ const distanceBetween = (a: [number, number], b: [number, number]) => {
   return 2 * EARTH_RADIUS_METRES * Math.asin(Math.min(1, Math.sqrt(h)));
 };
 
-/** Keeps the GPS points that can be trusted. */
-export const usableGpsPoints = (points: GoproGpsPoint[]) => {
+/** Keeps the GPS points that can be trusted. `timeScale` is real seconds per second of video. */
+export const usableGpsPoints = (points: GoproGpsPoint[], timeScale = 1) => {
   const usable: GoproGpsPoint[] = [];
   // a file that starts with a fix got it before the recording began, so there is nothing to wait for
   let settledAt = -Infinity;
@@ -214,7 +239,7 @@ export const usableGpsPoints = (points: GoproGpsPoint[]) => {
   for (const point of points) {
     const hasFix = point.fix >= MIN_TRACK_FIX;
     if (hasFix && !hadFix) {
-      settledAt = point.t + FIX_SETTLE_SECONDS;
+      settledAt = point.t + FIX_SETTLE_SECONDS / timeScale;
     }
     hadFix = hasFix;
     if (hasFix && point.dop < MAX_TRACK_DOP && point.t >= settledAt) {
@@ -225,9 +250,10 @@ export const usableGpsPoints = (points: GoproGpsPoint[]) => {
 };
 
 const buildTrack = (points: GoproGpsPoint[], timeScale: number): GoproTrack | null => {
+  // by real time, so that the frames of a time-lapse, which are seconds apart, are not averaged into one point
   const buckets = new Map<number, GoproGpsPoint[]>();
   for (const point of points) {
-    const index = Math.floor(point.t * TRACK_POINTS_PER_SECOND);
+    const index = Math.floor(point.t * timeScale * TRACK_POINTS_PER_SECOND);
     const bucket = buckets.get(index);
     if (bucket) {
       bucket.push(point);
@@ -240,6 +266,7 @@ const buildTrack = (points: GoproGpsPoint[], timeScale: number): GoproTrack | nu
   }
 
   const track: GoproTrack = { t: [], latitude: [], longitude: [], altitude: [], speed: [], distance: [] };
+  const gapSeconds = timeScale > 1 ? TIME_LAPSE_GAP_SECONDS : TRACK_GAP_SECONDS;
   let distance = 0;
   for (const index of buckets
     .keys()
@@ -253,11 +280,11 @@ const buildTrack = (points: GoproGpsPoint[], timeScale: number): GoproTrack | nu
 
     const previous = track.t.length - 1;
     if (previous >= 0) {
-      const seconds = t - track.t[previous];
+      const seconds = (t - track.t[previous]) * timeScale;
       distance +=
-        seconds > TRACK_GAP_SECONDS
+        seconds > gapSeconds
           ? distanceBetween([track.latitude[previous], track.longitude[previous]], [latitude, longitude])
-          : ((track.speed[previous] + speed) / 2) * seconds * timeScale;
+          : ((track.speed[previous] + speed) / 2) * seconds;
     }
 
     track.t.push(t);
@@ -270,10 +297,21 @@ const buildTrack = (points: GoproGpsPoint[], timeScale: number): GoproTrack | nu
   return track;
 };
 
-const getClimb = (track: GoproTrack) => {
+/** Track points per second of real time: three, or fewer when the frames of a time-lapse are further apart. */
+const getPointRate = (track: GoproTrack, timeScale: number) => {
+  if (timeScale === 1) {
+    return TRACK_POINTS_PER_SECOND;
+  }
+  const steps = track.t.slice(1).map((t, index) => (t - track.t[index]) * timeScale);
+  return Math.min(TRACK_POINTS_PER_SECOND, 1 / median(steps));
+};
+
+const getClimb = (track: GoproTrack, timeScale: number) => {
   // a moving average first, so that GPS noise does not add up to metres of climbing.
   // Near the two ends the window shrinks on both sides, which keeps a steady slope where it is.
-  const half = Math.floor((ALTITUDE_SMOOTH_SECONDS * TRACK_POINTS_PER_SECOND) / 2);
+  // The point rate of a time-lapse is measured, so a little is added before rounding down: 2.5 points are 2,
+  // and 4.999 points are 5.
+  const half = Math.floor((ALTITUDE_SMOOTH_SECONDS * getPointRate(track, timeScale)) / 2 + 0.25);
   const last = track.altitude.length - 1;
   const smooth = track.altitude.map((_, index) => {
     const reach = Math.min(half, index, last - index);
@@ -324,7 +362,7 @@ const getGpsTime = (clock: GoproRaw['gpsTimes'], duration: number, timeScale: nu
 const getGpsSummary = (track: GoproTrack, timeScale: number): GoproGpsSummary => {
   const distance = track.distance.at(-1)!;
   const seconds = (track.t.at(-1)! - track.t[0]) * timeScale;
-  const { ascent, descent } = getClimb(track);
+  const { ascent, descent } = getClimb(track, timeScale);
 
   return {
     distance: round(distance, 1),
@@ -414,20 +452,40 @@ const findLoud = (audio: GoproSample[]) => {
   return loud.map((item) => ({ t: round(item.t, 1), db: round(item.db, 1) })).toSorted((a, b) => a.t - b.t);
 };
 
-const findCrashes = (impacts: GoproEvents['impacts'], track: GoproTrack | null) => {
+const findCrashes = (impacts: GoproEvents['impacts'], track: GoproTrack | null, lean: (number | null)[]) => {
   const crashes: GoproEvents['crashes'] = [];
   if (!track) {
     return crashes;
   }
-  const end = track.t.at(-1)!;
-  for (const impact of impacts) {
-    const last = crashes.at(-1);
-    if (impact.g < CRASH_MIN_G || (last && impact.t - last.t < CRASH_MERGE_SECONDS)) {
+
+  // average speed of each second of video; null where there is no GPS
+  const seconds = lean.length;
+  const totals = Array.from({ length: seconds }, () => ({ sum: 0, count: 0 }));
+  for (const [index, t] of track.t.entries()) {
+    const total = totals[Math.floor(t)];
+    if (!total) {
       continue;
     }
+
+    total.sum += track.speed[index];
+    total.count++;
+  }
+  const speeds = totals.map(({ sum, count }) => (count > 0 ? sum / count : null));
+  const isSlow = (index: number) => {
+    const speed = speeds[index];
+    return speed !== null && speed < CRASH_SLOW_SPEED;
+  };
+
+  for (const impact of impacts) {
+    const last = crashes.at(-1);
+    if (last && impact.t - last.t < CRASH_MERGE_SECONDS) {
+      last.g = Math.max(last.g, impact.g);
+      continue;
+    }
+
     let speedBefore = 0;
     for (const [index, t] of track.t.entries()) {
-      if (t >= impact.t - CRASH_LOOK_BACK_SECONDS && t <= impact.t) {
+      if (t >= impact.t - CRASH_LOOK_BACK_SECONDS && t <= impact.t + CRASH_LOOK_AHEAD_SECONDS) {
         speedBefore = Math.max(speedBefore, track.speed[index]);
       }
     }
@@ -435,30 +493,26 @@ const findCrashes = (impacts: GoproEvents['impacts'], track: GoproTrack | null) 
       continue;
     }
 
-    // the start of the first slow stretch after the impact, and how long the rider stays slow
-    let stopped: number | null = null;
-    let slowUntil: number | null = null;
-    for (const [index, t] of track.t.entries()) {
-      if (t < impact.t) {
-        continue;
+    // a long enough run of slow seconds that starts soon after the impact. Every start in that window is tried:
+    // a rider at walking pace can be slow in the second of the impact, slide on for a second, and then stop
+    const second = Math.floor(impact.t);
+    let stopped = false;
+    for (let from = second; from < seconds && from <= impact.t + CRASH_SLOW_WITHIN_SECONDS && !stopped; from++) {
+      let to = from;
+      while (to < seconds && isSlow(to)) {
+        to++;
       }
-      if (track.speed[index] < CRASH_STOP_SPEED) {
-        stopped ??= t;
-        slowUntil = t;
-      } else if (stopped !== null) {
-        break;
-      }
-      if (stopped === null && t > impact.t + CRASH_STOP_WITHIN_SECONDS) {
-        break;
-      }
+      const slowSeconds = to - from;
+      stopped = slowSeconds >= CRASH_SLOW_SECONDS || (to >= seconds - 1 && slowSeconds >= CRASH_SLOW_SECONDS_AT_END);
     }
-    const longEnough =
-      stopped !== null &&
-      slowUntil !== null &&
-      stopped <= impact.t + CRASH_STOP_WITHIN_SECONDS &&
-      // a video that ends while the rider is still down counts too
-      (slowUntil - stopped >= CRASH_STOP_SECONDS || (slowUntil >= end && end - stopped >= CRASH_STOP_SECONDS / 2));
-    if (longEnough) {
+    if (!stopped) {
+      continue;
+    }
+
+    const thrown = lean
+      .slice(second, second + CRASH_LEAN_SECONDS)
+      .some((degrees) => degrees !== null && Math.abs(degrees) >= CRASH_MIN_LEAN);
+    if (impact.g >= CRASH_BIG_G || thrown) {
       crashes.push({ t: impact.t, g: impact.g, speedBefore: round(speedBefore, 2) });
     }
   }
@@ -499,7 +553,7 @@ export function deriveGopro(raw: GoproRaw): GoproData {
   const acclRate = acclSeconds > 0 ? (accl.length - 1) / acclSeconds : 0;
   const timeLapse = timeScale > 1 || (acclRate > 0 && acclRate < TIME_LAPSE_MAX_ACCL_RATE);
 
-  const track = buildTrack(shown(usableGpsPoints(raw.gps)), timeScale);
+  const track = buildTrack(shown(usableGpsPoints(raw.gps, timeScale)), timeScale);
 
   const times = accl.map((sample) => sample.t);
   const rawG = accl.map((sample) => Math.hypot(sample.v[0], sample.v[1], sample.v[2]) / STANDARD_GRAVITY);
@@ -511,6 +565,8 @@ export function deriveGopro(raw: GoproRaw): GoproData {
   const audioPeak = perSecond(audio, seconds, (rows) => round(Math.max(...rows.map((row) => row[1] ?? row[0])), 1));
   const audioPeaks = audioPeak.filter((value) => value !== null);
 
+  const lean = getLean(gravity, seconds);
+
   const hasSensors = accl.length > 0 || gravity.length > 0 || audio.length > 0;
   const series: GoproSeries | null = hasSensors
     ? {
@@ -521,7 +577,7 @@ export function deriveGopro(raw: GoproRaw): GoproData {
         ),
         audioRms: perSecond(audio, seconds, (rows) => round(Math.max(...rows.map((row) => row[0])), 1)),
         audioPeak,
-        lean: getLean(gravity, seconds),
+        lean,
         wind: perSecond(wind, seconds, (rows) => Math.max(...rows.map((row) => row[1] ?? 0))),
         micWet: perSecond(micWet, seconds, (rows) => Math.max(...rows.map((row) => row[0]))),
       }
@@ -546,7 +602,7 @@ export function deriveGopro(raw: GoproRaw): GoproData {
       airtime,
       impacts,
       loud: findLoud(audio),
-      crashes: findCrashes(impacts, track),
+      crashes: findCrashes(impacts, track, lean),
     },
     stats: {
       maxG: g.length > 0 ? round(maxOf(g), 2) : null,
