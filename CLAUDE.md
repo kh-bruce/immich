@@ -13,7 +13,7 @@ Run from `docker/`:
 docker compose -f docker-compose.dev.yml -f docker-compose.gopro.yml up -d
 ```
 - Web is at http://localhost:3000 and the API at :2283.
-- The test deploy in `C:\code\immich-test` uses the same port, so run only one of them.
+- The test deploy in `C:\code\immich-test` (official v3.4.2 image) runs alongside it on port 2284. It does the HEVC 1080p transcoding, so dev keeps transcoding off (policy `required`). Dev hot-reload restarts would kill ffmpeg jobs.
 
 ## Test media
 
