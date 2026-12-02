@@ -5,9 +5,12 @@
   import DetailPanelPeople from '#lib/components/asset-viewer/DetailPanelPeople.svelte';
   import DetailPanelRating from '#lib/components/asset-viewer/DetailPanelStarRating.svelte';
   import DetailPanelTags from '#lib/components/asset-viewer/DetailPanelTags.svelte';
+  import GoproActionToggle from '#lib/components/gopro/GoproActionToggle.svelte';
+  import GoproDetailPanel from '#lib/components/gopro/GoproDetailPanel.svelte';
   import { timeToLoadTheMap } from '#lib/constants.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { goproManager } from '#lib/managers/gopro-manager.svelte.ts';
   import { getAlbumsByAssetQuery } from '#lib/queries/album.query.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
@@ -102,7 +105,9 @@
   });
 </script>
 
-{#if !assetViewerManager.isEditFacesPanelOpen}
+{#if goproManager.actionMode && !assetViewerManager.isEditFacesPanelOpen}
+  <GoproDetailPanel {asset} />
+{:else if !assetViewerManager.isEditFacesPanelOpen}
   <section class="relative p-2">
     <div class="flex place-items-center gap-2">
       <IconButton
@@ -114,6 +119,7 @@
         variant="ghost"
       />
       <p class="text-lg text-immich-fg dark:text-immich-dark-fg">{$t('info')}</p>
+      <GoproActionToggle />
     </div>
 
     {#if asset.isOffline}

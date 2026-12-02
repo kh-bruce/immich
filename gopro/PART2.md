@@ -1,0 +1,82 @@
+# 第 2 部分（網頁）：步驟和進度
+
+`SPEC.md` 開發順序的第 2 部分，切成 5 步，一次只做一步。每一步做完都在這裡更新狀態。
+
+設計稿：https://claude.ai/artifact/BW89MTvnEe1R6b7cyceDdN 的 `Main` 和 `SensorA` 兩個畫面。感測器事件只做 A 版型（即時儀表）。
+
+| 步驟 | 內容 | 狀態 |
+|---|---|---|
+| 1 | **Action 模式的框架**：讀取 GoPro 資料、標題列的開關、不支援時的提示、四個可收合的區塊（只有標題和摘要） | 完成（2026-12-03） |
+| 2 | **基本資訊和 HiLight**：拍攝設定、相機、影片 ID、GPS 時間；HiLight 清單；播放器時間軸上的書籤；面板和播放器之間的時間同步 | 還沒做 |
+| 3 | **軌跡**：地圖（軌跡線、起點、終點、目前位置）、一般資訊面板的「GoPro 軌跡」和「開啟 Action 模式」按鈕、軌跡區塊的摘要和海拔剖面 | 還沒做 |
+| 4 | **感測器事件（A 版型）**：速度、海拔、已完成距離、騰空、衝擊、音量峰值、疑似摔車、上一個和下一個事件、其他數據 | 還沒做 |
+| 5 | **整體驗證**：用真實影片逐項對照設計稿和 SPEC，淺色和深色模式、窄螢幕；更新 `CLAUDE.md` | 還沒做 |
+
+## 共通的做法
+
+- **資料來源**：第 1 部分的 `GET /api/assets/{id}/gopro`（SDK 的 `getAssetGopro`）。回傳 `gopro: null` 就是不支援 Action 模式。
+- **少改 Immich 原有的檔案**，跟第 1 部分一樣，之後升級比較不容易衝突。
+  - 新的程式放在 `web/src/lib/components/gopro/`、`web/src/lib/managers/gopro-manager.svelte.ts`、`web/src/lib/queries/gopro.query.ts`。
+  - 原有的檔案只動 `DetailPanel.svelte`（開關和切換內容）、`VideoNativeViewer.svelte`（時間同步和 HiLight 書籤），以及兩個翻譯檔。
+- **淺色和深色模式**：設計稿只有深色。顏色一律用 Immich 的 Tailwind 色票和 `dark:` 寫法，不寫死深色的色碼。HiLight 的黃色 `#ffb400` 兩種模式都用。
+- **文字**：照 Immich 的做法放在 `i18n/en.json`，另外加 `i18n/zh_Hant.json` 的繁體中文。key 一律用 `gopro_` 開頭。
+- **單位**：伺服器給公尺/秒、公尺、秒。換算成 km/h 和「分:秒」在網頁做。
+- **狀態保留**：Action 模式的開關和每個區塊的收合狀態存在 `sessionStorage`，關掉分頁或瀏覽器就回到預設（基本資訊收合，其他展開）。
+
+## 跟設計稿不同的地方
+
+- **路線辨識是第 3 部分**，所以第 2 部分先不做這些：地圖上依難度上色的路線、目前位置旁邊的路線名稱（先只顯示速度）、「經過的 Whistler 路線」清單和信心程度、OpenStreetMap 版本的說明、感測器區塊右上角的路線名稱。第 3 部分做好路線辨識後再補上。
+- 設計稿裡的這些東西 SPEC 沒有寫，先不做：軌跡區塊的「GPX」下載按鈕、「新功能」標籤、感測器版型的切換鈕（只有 A）。
+- **Action 模式盡量簡單**（使用者，2026-12-03）：不顯示描述欄，GoPro 影片也一樣。不支援的項目（照片、沒有 GoPro 資料的影片）只顯示一句「這個項目不支援 Action 模式」，不分照片和影片，也沒有長的說明。
+
+## 驗證方式
+
+- 每一步都跑網頁的單元測試、`svelte-check`、`tsc`、lint、prettier，在 `gopro_web` 容器裡跑。
+- 每一步都在開發版（http://localhost:3000）用真實影片看過，淺色和深色都看。
+- 主要對照的影片：GX012161（設計稿用的影片：HiLight 3 個、騰空 5 次、衝擊 4 次）、GX012100（有疑似摔車）、沒有 GPS 定位的影片、縮時影片 GX012055，以及一張照片。
+
+## 第 1 步：Action 模式的框架
+
+### 做了什麼
+
+- **讀取資料**：`queries/gopro.query.ts` 的 `getAssetGoproQuery(id)`。照片不會去問伺服器，直接當成不支援。
+- **狀態**：`managers/gopro-manager.svelte.ts`。Action 模式的開關、四個區塊的收合狀態，存在 `sessionStorage`。
+- **開關**：資訊面板標題列最右邊的圓形閃電按鈕（`GoproActionToggle.svelte`）。開啟時是主色實心；關閉時是淡灰底（`bg-subtle`），跟設計稿一樣不搶眼。切換模式時整個面板會換掉，按鈕的焦點會接回新的按鈕，鍵盤操作不會掉焦點。
+- **Action 模式的面板**（`GoproDetailPanel.svelte`）：
+  - 照片和沒有 GoPro 資料的影片：只顯示「這個項目不支援 Action 模式」。
+  - GoPro 影片：「Action 模式 · 換到其他影片或照片也會維持開啟」的說明列，再來是四個區塊。不顯示描述欄。
+  - 讀取中顯示轉圈，讀取失敗顯示「讀不到 GoPro 資料」。
+- **四個區塊**（`GoproSection.svelte`、`GoproActionSections.svelte`）：目前只有標題列，內容在第 2 到 4 步加上。標題列右邊的摘要：
+  - 基本資訊：相機型號。第 2 步會再加上解析度和視角。
+  - 軌跡：距離和落差，例如「600 m · −91 m」。沒有可用軌跡時顯示「沒有 GPS 軌跡」。第 3 部分有路線辨識後，照設計稿改成目前的路線名稱。
+  - HiLight：個數。
+  - 感測器事件：「騰空 5 · 衝擊 4 · 音量 5」。縮時影片顯示「縮時影片」，沒有感測器資料時顯示「沒有感測器資料」。
+- **翻譯**：`i18n/en.json` 和 `i18n/zh_Hant.json` 各加 15 個 `gopro_` 開頭的 key，只有新增的行。
+- **改到 Immich 原有的檔案**：`DetailPanel.svelte` 加了 6 行、改了 1 行（3 行 import、標題列的開關、Action 模式時改顯示 `GoproDetailPanel`）。原本的內容和縮排都沒動。
+
+### 驗證結果（2026-12-03）
+
+- 新增 19 個單元測試，全部通過：格式化 6 個、manager 3 個、區塊和開關 7 個、面板 3 個（用 mock API 測 GoPro 影片、沒有 GoPro 資料的影片、照片不呼叫 API）。
+- `tsc`、`svelte-check`、eslint、prettier 通過（eslint 和 prettier 只跑新增和改到的檔案）。
+- 網頁全部的單元測試：462 個裡 459 個通過，3 個逾時（2 個是 Immich 原有的搜尋和相簿頁測試，1 個是這裡的收合測試）。這 3 個所在的檔案單獨重跑全部通過，是整批跑時容器太忙造成的。
+- 重啟 `gopro_web` 後，開發版能正常編譯所有新檔案，記錄裡沒有錯誤。
+- **開發版畫面**：用容器裡的無頭 Chromium 登入開發版截圖，深色和淺色各一輪，語言是繁體中文：
+  - GX012161：開關關閉時是一般資訊；打開後四個區塊的摘要是「HERO9 Black」「600 m · −91 m」「3 個」「騰空 5 · 衝擊 4 · 音量 5」，基本資訊收合、其他展開，沒有描述欄。
+  - 按開關後焦點留在新的開關上。
+  - 換到照片：開關保持開啟，只顯示「這個項目不支援 Action 模式」。
+  - 換到縮時影片 GX012055：感測器事件顯示「縮時影片」。換到沒有 GPS 定位的 GX011990：軌跡顯示「沒有 GPS 軌跡」。
+  - 再按一次開關回到一般資訊。整個過程瀏覽器沒有錯誤。
+  - 開發版裡沒有其他相機拍的影片，「沒有 GoPro 資料的影片」只有單元測試驗證。
+  - 截圖時發現關閉狀態的開關太搶眼（淺色模式是黑底，看起來像已開啟），改成淡灰底。
+  - 截圖裡一般資訊面板的小地圖沒有底圖（灰色），是無頭瀏覽器沒載到圖磚，不是這次改的地方；第 3 步做地圖時再確認。
+
+### 開發環境的注意事項
+
+- **開發版網頁不會自動更新**：跟伺服器一樣，Windows 的檔案變更通知傳不進容器，Vite 會繼續給舊的程式。改完要 `docker restart gopro_web`，重新整理頁面。
+- **網頁的單元測試**要用容器裡的 Chromium。已經在 `gopro_web` 裡裝好（`npx playwright install --with-deps chromium-headless-shell`），容器重建後要重裝。
+- 第一次啟動測試要超過 60 秒，會超過 vitest 預設的連線時間，所以要加 `--browser.connectTimeout=500000`：
+  ```
+  MSYS_NO_PATHCONV=1 docker exec -w /usr/src/app/web gopro_web npx vitest run src/lib/components/gopro --browser.connectTimeout=500000
+  ```
+- 測試裡要用到 `@immich/ui` 的 `IconButton`（需要 TooltipProvider）或 query 的元件，用 `test/unit/mocks/ComponentHost.svelte` 包起來。
+- 測試資料：`test/unit/gopro-data.ts` 的 `goproData()`，數字照 GX012161。
