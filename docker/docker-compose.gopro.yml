@@ -1,0 +1,21 @@
+# Local GoPro dev overrides (used with docker-compose.dev.yml)
+name: immich-gopro-dev
+services:
+  immich-init:
+    container_name: gopro_init
+  immich-web:
+    container_name: gopro_web
+  immich-machine-learning:
+    container_name: gopro_ml
+  redis:
+    container_name: gopro_redis
+  immich-server:
+    container_name: gopro_server
+    volumes:
+      - <home>/Downloads/quikdownloads:/mnt/quikdownloads:ro
+  database:
+    container_name: gopro_postgres
+    volumes: !override
+      - gopro_pgdata:/var/lib/postgresql/data
+volumes:
+  gopro_pgdata:
