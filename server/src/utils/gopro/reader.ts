@@ -67,8 +67,8 @@ export type GoproRaw = {
   // number of telemetry payloads read from the gpmd track (about one per second)
   telemetryPayloads: number;
   gps: GoproGpsPoint[];
-  // GPS clock readings: `utc` is epoch milliseconds at video time `t`
-  gpsTimes: { t: number; utc: number }[];
+  // GPS clock readings: `utc` is epoch milliseconds at video time `t`, `fix` as in the GPS points
+  gpsTimes: { t: number; utc: number; fix: number }[];
   // accelerometer, m/s² on three axes
   accl: GoproSample[];
   // gravity direction, unit vector
@@ -176,6 +176,7 @@ const readStream = (stream: Buffer, sample: Mp4Sample, target: TelemetryTarget) 
   let complexType: string | undefined;
   let fix = 0;
   let dop = 0;
+  let utc: number | null = null;
 
   const timeOf = (index: number, count: number) => sample.time + (index * sample.duration) / count;
 
@@ -198,13 +199,13 @@ const readStream = (stream: Buffer, sample: Mp4Sample, target: TelemetryTarget) 
         break;
       }
       case 'GPSU': {
-        const utc = parseGpsUtc(gpmfString(item) ?? '');
-        if (utc !== null) {
-          target.gps5Times.push({ t: sample.time, utc });
-        }
+        utc = parseGpsUtc(gpmfString(item) ?? '');
         break;
       }
       case 'GPS5': {
+        if (utc !== null) {
+          target.gps5Times.push({ t: sample.time, utc, fix });
+        }
         const rows = gpmfNumbers(item) ?? [];
         for (const [index, row] of rows.entries()) {
           if (row.length < 5) {
@@ -226,7 +227,7 @@ const readStream = (stream: Buffer, sample: Mp4Sample, target: TelemetryTarget) 
           const t = timeOf(index, rows.length);
           target.gps9.push({ t, latitude, longitude, altitude, speed, speed3d, fix, dop });
           if (index === 0) {
-            target.gps9Times.push({ t, utc: GPS_EPOCH + days * DAY_MS + Math.round(seconds * 1000) });
+            target.gps9Times.push({ t, utc: GPS_EPOCH + days * DAY_MS + Math.round(seconds * 1000), fix });
           }
         }
         break;

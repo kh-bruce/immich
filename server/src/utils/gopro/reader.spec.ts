@@ -242,8 +242,8 @@ describe('readGopro', () => {
       { t: 1, latitude: 50.108922, longitude: -122.955056, altitude: 761, speed: 3, speed3d: 4, fix: 0, dop: 1.5 },
     ]);
     expect(result!.gpsTimes).toEqual([
-      { t: 0, utc: Date.UTC(2025, 6, 15, 1, 15, 30) },
-      { t: 1, utc: Date.UTC(2025, 6, 15, 1, 15, 31) },
+      { t: 0, utc: Date.UTC(2025, 6, 15, 1, 15, 30), fix: 3 },
+      { t: 1, utc: Date.UTC(2025, 6, 15, 1, 15, 31), fix: 0 },
     ]);
   });
 
@@ -300,7 +300,7 @@ describe('readGopro', () => {
         dop: 1.5,
       },
     ]);
-    expect(result!.gpsTimes).toEqual([{ t: 0, utc: Date.UTC(2000, 0, 1) + days * 86_400_000 + 4_530_250 }]);
+    expect(result!.gpsTimes).toEqual([{ t: 0, utc: Date.UTC(2000, 0, 1) + days * 86_400_000 + 4_530_250, fix: 3 }]);
   });
 
   it('should place telemetry on the playback timeline of a trimmed file', async () => {
