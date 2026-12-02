@@ -32,6 +32,7 @@ import type { JobOf } from 'src/types.js';
 import { getAssetFiles } from 'src/utils/asset.util.js';
 import { isAssetChecksumConstraint } from 'src/utils/database.js';
 import { mergeTimeZone } from 'src/utils/date.js';
+import { deriveGopro } from 'src/utils/gopro/derive.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched, isFaceImportEnabled } from 'src/utils/misc.js';
 import { upsertTags } from 'src/utils/tag.js';
@@ -398,6 +399,10 @@ export class MetadataService extends BaseService {
       tasks.push(() => this.applyMotionPhotos(asset, exifTags, dates, stats));
     }
 
+    if (asset.type === AssetType.Video) {
+      tasks.push(() => this.applyGoproData(asset));
+    }
+
     if (isFaceImportEnabled(metadata) && this.hasTaggedFaces(exifTags)) {
       tasks.push(() => this.applyTaggedFaces(asset, exifTags));
     }
@@ -531,6 +536,30 @@ export class MetadataService extends BaseService {
     await this.assetRepository.unlockProperties(asset.id, lockedProperties);
 
     return JobStatus.Success;
+  }
+
+  /** Stores what a GoPro video recorded besides picture and sound. Never fails the metadata job. */
+  private async applyGoproData(asset: { id: string; originalPath: string }) {
+    try {
+      const raw = await this.goproRepository.readFile(asset.originalPath);
+      if (!raw) {
+        // not a GoPro video, or the file was replaced by one that is not
+        await this.goproRepository.delete(asset.id);
+        return;
+      }
+
+      const data = deriveGopro(raw);
+      await this.goproRepository.upsert({
+        assetId: asset.id,
+        hilightCount: data.hilights.length,
+        distance: data.gps?.distance ?? null,
+        descent: data.gps?.descent ?? null,
+        maxSpeed: data.gps?.maxSpeed ?? null,
+        data,
+      });
+    } catch (error) {
+      this.logger.warn(`Unable to read GoPro data of asset ${asset.id} (${asset.originalPath}): ${error}`);
+    }
   }
 
   private getSidecarCandidates({ files, originalPath }: { files: AssetFile[]; originalPath: string }) {

@@ -6,7 +6,7 @@
 |---|---|---|
 | 1 | **解析器**：從 MP4 讀出原始資料（HiLight、相機設定、GPS 點、感測器串流） | 完成（2026-12-03） |
 | 2 | **整理資料**：軌跡摘要、每秒數列、事件（騰空、衝擊、音量峰值、疑似摔車） | 完成（2026-12-03） |
-| 3 | **資料庫和 metadata 流程**：資料表、migration、接上 `AssetExtractMetadata` | 未開始 |
+| 3 | **資料庫和 metadata 流程**：資料表、migration、接上 `AssetExtractMetadata` | 完成（2026-12-03） |
 | 4 | **API 和驗證**：端點、OpenAPI、重新掃描開發版、對照真實影片 | 未開始 |
 
 ## 第 1 步：解析器
@@ -138,16 +138,47 @@
 
 ## 第 3 步：資料庫和 metadata 流程
 
-- 新資料表存每支影片的 `GoproData`；搜尋要用的數值（HiLight 數量、有沒有軌跡、最高速度、距離、落差）放獨立欄位。
-- 資料量：302 支影片合計 4.0 MB，可以直接存成 JSON 欄位。
-- HiLight 的兩種來源（`HMMT`、`HLMT`）分開存。
-- 在 metadata 讀取流程裡呼叫解析器。讀 GoPro 資料失敗不能讓整個 metadata 工作失敗。
-- 重新讀取 metadata 時要覆蓋舊的 GoPro 資料，這樣之後調整門檻（例如疑似摔車）只要重跑一次。
+### 做了什麼
+
+- **資料表 `asset_gopro`**（`server/src/schema/tables/asset-gopro.table.ts`）：一支影片一筆，影片刪除時跟著刪。
+  - `data`：整份 `GoproData`，存成 JSON。HiLight 的兩種來源在裡面仍然分開記。
+  - `hilightCount`、`distance`、`descent`、`maxSpeed`：從 `data` 抄出來的搜尋用欄位。沒有可用軌跡時後三個是空的。
+  - `updatedAt`：最後一次從檔案讀取的時間。
+- **Migration**：`1796239022860-AddAssetGoproTable`，只新增這一張表。
+- **`GoproRepository`**（`server/src/repositories/gopro.repository.ts`）：`readFile` 讀檔，`upsert` 寫入或覆蓋，`getByAssetId` 讀取，`delete` 刪除。
+- **接上 metadata 流程**：`MetadataService` 處理影片時多做一步 `applyGoproData`。
+  - 有 GoPro 資料就整理後寫入，舊資料直接覆蓋。之後調整門檻（例如疑似摔車）只要重新讀取 metadata。
+  - 沒有 GoPro 資料就刪掉這支影片的舊資料。
+  - 讀檔或寫入失敗只記一行警告，其他 metadata 照常完成。
+  - 照片不會去讀。
+
+改到 Immich 原有檔案的地方只有註冊新的表和 repository，以及 `metadata.service.ts` 的一小段，共 6 個檔案、43 行，之後升級 Immich 比較不容易衝突。測試另外放在 `metadata.service.gopro.spec.ts`。
+
+### 驗證結果（2026-12-03）
+
+- 新增 6 個單元測試（寫入、沒有 GPS、沒有 GoPro 資料、讀檔失敗、寫入失敗、照片），全部通過。
+- 伺服器全部的單元測試通過：2,509 個。lint、prettier、`tsc` 通過。
+- 開發版資料庫已經套用 migration，`asset_gopro` 表存在，欄位正確。
+- 在開發版資料庫上實際跑過 repository（用 GX012161）：寫入、讀回的 JSON 跟寫入的完全相同、第二次寫入會覆蓋、刪除。整個過程包在交易裡並回滾，沒有留下資料。
+- GX012161 的資料 JSON 是 17 KB，存進資料庫後佔 10 KB。
+
+### 還沒做的
+
+- **還沒有在執行中的伺服器上實際跑過一次 metadata 工作。** 目前表是空的。這要等第 4 步重新掃描時一起驗證。
+- `src/queries/gopro.repository.sql`（查詢的對照紀錄）沒有產生：產生器 `sync-sql` 在這個環境跑超過 5 分鐘沒有結束。不影響功能。
+
+### 開發環境的注意事項
+
+- 開發版伺服器不會自動重新編譯（Windows 的檔案變更通知傳不進容器）。改完程式要 `docker restart gopro_server`，大約 5 分鐘才會起來。
+- 產生 migration：`migrations:generate` 讀的是編譯後的 `dist`，所以要先重啟讓它編譯。產生的檔案會寫在 `server/` 底下，要自己搬到 `src/schema/migrations/`，再跑 `pnpm migrations:sync-order`。
+- 不要跑 `node ./dist/bin/sync-sql.js`：它會先刪掉 `src/queries/*.sql` 然後卡住。萬一跑了，用 `git checkout -- src/queries` 還原。
+- 啟動時的「Detected schema drift」警告是 Immich 原本幾個 enum 的排序差異，跟 GoPro 的表無關。
 
 ## 第 4 步：API 和驗證
 
 - 提供讀取單一影片 GoPro 資料的端點，更新 OpenAPI 和 SDK。
 - 開發版重新掃描「quikdownloads (fixed)」，對照 `HiLight總表` 和原型的輸出。
+- 重新掃描需要有人在網頁上按「管理 → 工作 → 擷取中繼資料 → 全部」，或給一組 API 金鑰讓程式觸發。
 - 完成後在 `gopro` 分支 commit。
 
 ## 執行測試
