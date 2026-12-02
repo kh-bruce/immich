@@ -1418,6 +1418,148 @@ export type AssetEditsCreateDto = {
     /** List of edit actions to apply (crop, rotate, or mirror) */
     edits: AssetEditActionItemDto[];
 };
+export type GoproCameraDto = {
+    /** Firmware version */
+    firmware: string | null;
+    /** Camera model */
+    model: string | null;
+    /** Camera serial number */
+    serial: string | null;
+};
+export type GoproAirtimeDto = {
+    /** Time in the air in seconds */
+    duration: number;
+    /** Take-off time in seconds */
+    t: number;
+};
+export type GoproCrashDto = {
+    /** Biggest impact of the crash in g */
+    g: number;
+    /** Speed before the crash in m/s */
+    speedBefore: number;
+    /** Seconds from the start of the video */
+    t: number;
+};
+export type GoproImpactDto = {
+    /** Peak acceleration in g */
+    g: number;
+    /** Seconds from the start of the video */
+    t: number;
+};
+export type GoproLoudDto = {
+    /** Peak audio level in dBFS */
+    db: number;
+    /** Seconds from the start of the video */
+    t: number;
+};
+export type GoproEventsDto = {
+    airtime: GoproAirtimeDto[];
+    /** Suspected crashes */
+    crashes: GoproCrashDto[];
+    impacts: GoproImpactDto[];
+    /** The loudest moments */
+    loud: GoproLoudDto[];
+};
+export type GoproGpsSummaryDto = {
+    /** Total climb in metres */
+    ascent: number;
+    /** Average speed in m/s */
+    averageSpeed: number;
+    /** Total descent in metres */
+    descent: number;
+    /** Distance along the ground in metres */
+    distance: number;
+    /** Highest altitude in metres */
+    maxAltitude: number;
+    /** Top speed in m/s */
+    maxSpeed: number;
+    /** Lowest altitude in metres */
+    minAltitude: number;
+};
+export type GoproGpsTimeDto = {
+    /** GPS time of the last frame, in milliseconds since the Unix epoch (UTC) */
+    end: number;
+    /** GPS time of the first frame, in milliseconds since the Unix epoch (UTC) */
+    start: number;
+};
+export type GoproHilightDto = {
+    /** Listed in the HLMT records of the file */
+    hlmt: boolean;
+    /** Listed in the HMMT box of the file */
+    hmmt: boolean;
+    /** Milliseconds from the start of the video */
+    time: number;
+    /** HLMT type, e.g. MANL for a manual HiLight */
+    "type": string | null;
+};
+export type GoproSeriesDto = {
+    /** Audio level (peak) in dBFS */
+    audioPeak: (number | null)[];
+    /** Audio level (RMS) in dBFS */
+    audioRms: (number | null)[];
+    /** Highest acceleration in g */
+    gMax: (number | null)[];
+    /** Sideways tilt in degrees, relative to how the camera is usually held */
+    lean: (number | null)[];
+    /** 1 when the microphone is wet */
+    micWet: (number | null)[];
+    /** Wind meter, 0 to 100 */
+    wind: (number | null)[];
+};
+export type GoproStatsDto = {
+    /** Longest time in the air in seconds */
+    airtimeLongest: number;
+    /** Total time in the air in seconds */
+    airtimeTotal: number;
+    /** Loudest audio level in dBFS */
+    audioPeak: number | null;
+    /** Highest acceleration in g, smoothed */
+    maxG: number | null;
+    /** Highest acceleration in g, unsmoothed */
+    rawPeakG: number | null;
+};
+export type GoproTrackDto = {
+    /** Altitude in metres */
+    altitude: number[];
+    /** Metres travelled since the first point */
+    distance: number[];
+    /** Latitude in degrees */
+    latitude: number[];
+    /** Longitude in degrees */
+    longitude: number[];
+    /** Speed in m/s */
+    speed: number[];
+    /** Seconds from the start of the video */
+    t: number[];
+};
+export type GoproDataDto = {
+    camera: GoproCameraDto;
+    /** Video length in seconds */
+    duration: number;
+    events: GoproEventsDto;
+    /** Null when there is no usable GPS track */
+    gps: (GoproGpsSummaryDto) | null;
+    /** Null when the GPS never told the time */
+    gpsTime: (GoproGpsTimeDto) | null;
+    hilights: GoproHilightDto[];
+    /** GoPro media ID as hex */
+    muid: string | null;
+    /** Null when the video has no sensor data */
+    series: (GoproSeriesDto) | null;
+    /** Camera settings by GPMF key */
+    settings: {
+        [key: string]: string | number | number[];
+    };
+    stats: GoproStatsDto;
+    /** A second of video is more than a second of real time */
+    timeLapse: boolean;
+    /** Null when there is no usable GPS track */
+    track: (GoproTrackDto) | null;
+};
+export type AssetGoproResponseDto = {
+    /** Null when the asset has no GoPro data */
+    gopro: (GoproDataDto) | null;
+};
 export type AssetMetadataResponseDto = {
     /** Metadata key */
     key: string;
@@ -5015,6 +5157,19 @@ export function editAsset({ id, assetEditsCreateDto }: {
         method: "PUT",
         body: assetEditsCreateDto
     })));
+}
+/**
+ * Retrieve asset GoPro data
+ */
+export function getAssetGopro({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AssetGoproResponseDto;
+    }>(`/assets/${encodeURIComponent(id)}/gopro`, {
+        ...opts
+    }));
 }
 /**
  * Get asset metadata

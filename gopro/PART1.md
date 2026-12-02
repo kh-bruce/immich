@@ -2,12 +2,14 @@
 
 `SPEC.md` 開發順序的第 1 部分，切成 4 步，一次只做一步。每一步做完都在這裡更新狀態。
 
+**第 1 部分已經全部完成（2026-12-03）。** 下一個是 `SPEC.md` 的第 2 部分（網頁）。
+
 | 步驟 | 內容 | 狀態 |
 |---|---|---|
 | 1 | **解析器**：從 MP4 讀出原始資料（HiLight、相機設定、GPS 點、感測器串流） | 完成（2026-12-03） |
 | 2 | **整理資料**：軌跡摘要、每秒數列、事件（騰空、衝擊、音量峰值、疑似摔車） | 完成（2026-12-03） |
 | 3 | **資料庫和 metadata 流程**：資料表、migration、接上 `AssetExtractMetadata` | 完成（2026-12-03） |
-| 4 | **API 和驗證**：端點、OpenAPI、重新掃描開發版、對照真實影片 | 未開始 |
+| 4 | **API 和驗證**：端點、OpenAPI、重新掃描開發版、對照真實影片 | 完成（2026-12-03） |
 
 ## 第 1 步：解析器
 
@@ -164,7 +166,7 @@
 
 ### 還沒做的
 
-- **還沒有在執行中的伺服器上實際跑過一次 metadata 工作。** 目前表是空的。這要等第 4 步重新掃描時一起驗證。
+- 在執行中的伺服器上實際跑 metadata 工作，已經在第 4 步的重新掃描驗證過了。
 - `src/queries/gopro.repository.sql`（查詢的對照紀錄）沒有產生：產生器 `sync-sql` 在這個環境跑超過 5 分鐘沒有結束。不影響功能。
 
 ### 開發環境的注意事項
@@ -176,13 +178,38 @@
 
 ## 第 4 步：API 和驗證
 
-- 提供讀取單一影片 GoPro 資料的端點，更新 OpenAPI 和 SDK。
-- 開發版重新掃描「quikdownloads (fixed)」，對照 `HiLight總表` 和原型的輸出。
-- 重新掃描需要有人在網頁上按「管理 → 工作 → 擷取中繼資料 → 全部」，或給一組 API 金鑰讓程式觸發。
-- 完成後在 `gopro` 分支 commit。
+### 做了什麼
 
-## 執行測試
+- **端點 `GET /api/assets/{id}/gopro`**：回傳 `{ "gopro": ... }`，內容就是 `GoproData`。
+  - 這個項目沒有 GoPro 資料時（照片、其他相機的影片），`gopro` 是 `null`，狀態碼仍然是 200。網頁可以直接用它判斷要不要顯示「不支援 Action 模式」。
+  - 權限跟讀取項目相同（`asset.read`）。沒登入回 401，沒有權限或項目不存在回 400。
+- 程式放在新檔案：`gopro.controller.ts`、`gopro.service.ts`、`dtos/gopro.dto.ts`。Immich 原有的檔案只在兩個清單各加兩行。
+- **OpenAPI 和 SDK**：`open-api/immich-openapi-specs.json` 和 `packages/sdk/src/fetch-client.ts` 重新產生，只有新增的內容。網頁可以用 `getAssetGopro({ id })`，型別是 `AssetGoproResponseDto`。
+- 手機 App 用的 Dart SDK（`mobile/openapi`）沒有重新產生，目前用不到。
 
-```
-MSYS_NO_PATHCONV=1 docker exec -w /usr/src/app/server gopro_server pnpm vitest run --config test/vitest.config.mjs src/utils/gopro
-```
+### 重新掃描
+
+用 API 觸發「擷取中繼資料 → 全部」（`PUT /api/jobs/metadataExtraction`，`force: true`），432 個項目約 15 分鐘，沒有失敗，記錄裡沒有 GoPro 的警告。
+
+### 驗證結果（2026-12-03）
+
+- 新增 6 個單元測試（service 3 個、controller 3 個）。伺服器全部的單元測試通過：2,515 個。lint、prettier、`tsc` 通過。
+- **資料庫**：302 支影片都有一筆 `asset_gopro`，130 張照片都沒有。搜尋用的四個欄位跟 `data` 裡的值全部一致。
+- **每一筆都跟檔案相符**：把 302 筆的 `data` 跟重新讀檔、重新整理的結果比對，全部相同。
+- **數字跟第 2 步相同**：HiLight 222 個（在 120 支影片裡）、有軌跡 200 支、有 GPS 時間 208 支、距離合計 90.4 公里、落差 17,324 公尺、最高 57.5 km/h、騰空 1,269 次、衝擊 443 次、疑似摔車 13 次（12 支影片）、縮時影片 4 支。
+- **HiLight**：
+  - 跟使用者自己的工具（`gopro_common.hilights_all`，也就是 HiLight 總表的讀法）對現在的 302 支影片逐支比對，時間和來源全部相同。來源分布：只有 HMMT 175 個、只有 HLMT 30 個、兩邊都有 17 個。
+  - 跟原型的調查（247 支 GX 影片）全部相同。
+  - `HiLight總表_20261118-023221.txt` 本身沒辦法直接對照：它涵蓋的 6 個資料夾，影片都已經刪除了。
+  - 有 2 個 HiLight 的時間在影片結束之後（兩支很短的修剪檔），照規則不收。
+- **API**：
+  - GX012161 回傳 17 KB，內容跟第 2 步的數字相同（HiLight 3 個、距離 600.2 公尺、最高 46.7 km/h、騰空 5 次、衝擊 4 次）。
+  - GX012100 回傳 1 次疑似摔車（2:38，8.5 g）。照片回傳 `{ "gopro": null }`。
+  - 302 支影片全部用 API 取過一次，跟資料庫的值沒有出入，最慢的一次 27 毫秒，合計 4.0 MB。
+- 資料庫裡 302 筆 `data` 合計佔 2.2 MB。
+- `quikdownloads` 和 `gopro_time_tools` 在整個過程中沒有任何檔案被新增或修改。
+
+### 注意事項
+
+- 以後改了 `derive.ts` 的規則或門檻：重啟 `gopro_server`，再跑一次「擷取中繼資料 → 全部」，資料就會更新。
+- 正式環境（`C:\code\immich-test`）跑的是官方映像檔，還沒有這些功能。

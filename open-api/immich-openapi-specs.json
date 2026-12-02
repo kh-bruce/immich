@@ -4596,6 +4596,63 @@
         "x-immich-state": "Beta"
       }
     },
+    "/assets/{id}/gopro": {
+      "get": {
+        "description": "Retrieve the HiLights, GPS track and sensor events that a GoPro camera recorded in the specified video. The `gopro` property is null for an asset without GoPro data.",
+        "operationId": "getAssetGopro",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetGoproResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve asset GoPro data",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v3.4.2",
+            "state": "Added"
+          },
+          {
+            "version": "v3.4.2",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-permission": "asset.read",
+        "x-immich-state": "Alpha"
+      }
+    },
     "/assets/{id}/metadata": {
       "get": {
         "description": "Retrieve all metadata key-value pairs associated with the specified asset.",
@@ -21161,6 +21218,23 @@
         ],
         "type": "string"
       },
+      "AssetGoproResponseDto": {
+        "properties": {
+          "gopro": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoproDataDto"
+              }
+            ],
+            "description": "Null when the asset has no GoPro data",
+            "nullable": true
+          }
+        },
+        "required": [
+          "gopro"
+        ],
+        "type": "object"
+      },
       "AssetIdErrorReason": {
         "description": "Error reason if failed",
         "enum": [
@@ -23027,6 +23101,526 @@
             "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "GoproAirtimeDto": {
+        "properties": {
+          "duration": {
+            "description": "Time in the air in seconds",
+            "format": "double",
+            "type": "number"
+          },
+          "t": {
+            "description": "Take-off time in seconds",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "duration",
+          "t"
+        ],
+        "type": "object"
+      },
+      "GoproCameraDto": {
+        "properties": {
+          "firmware": {
+            "description": "Firmware version",
+            "nullable": true,
+            "type": "string"
+          },
+          "model": {
+            "description": "Camera model",
+            "nullable": true,
+            "type": "string"
+          },
+          "serial": {
+            "description": "Camera serial number",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "firmware",
+          "model",
+          "serial"
+        ],
+        "type": "object"
+      },
+      "GoproCrashDto": {
+        "properties": {
+          "g": {
+            "description": "Biggest impact of the crash in g",
+            "format": "double",
+            "type": "number"
+          },
+          "speedBefore": {
+            "description": "Speed before the crash in m/s",
+            "format": "double",
+            "type": "number"
+          },
+          "t": {
+            "description": "Seconds from the start of the video",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "g",
+          "speedBefore",
+          "t"
+        ],
+        "type": "object"
+      },
+      "GoproDataDto": {
+        "properties": {
+          "camera": {
+            "$ref": "#/components/schemas/GoproCameraDto"
+          },
+          "duration": {
+            "description": "Video length in seconds",
+            "format": "double",
+            "type": "number"
+          },
+          "events": {
+            "$ref": "#/components/schemas/GoproEventsDto"
+          },
+          "gps": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoproGpsSummaryDto"
+              }
+            ],
+            "description": "Null when there is no usable GPS track",
+            "nullable": true
+          },
+          "gpsTime": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoproGpsTimeDto"
+              }
+            ],
+            "description": "Null when the GPS never told the time",
+            "nullable": true
+          },
+          "hilights": {
+            "items": {
+              "$ref": "#/components/schemas/GoproHilightDto"
+            },
+            "type": "array"
+          },
+          "muid": {
+            "description": "GoPro media ID as hex",
+            "nullable": true,
+            "type": "string"
+          },
+          "series": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoproSeriesDto"
+              }
+            ],
+            "description": "Null when the video has no sensor data",
+            "nullable": true
+          },
+          "settings": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number",
+                  "format": "double"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "format": "double"
+                  }
+                }
+              ]
+            },
+            "description": "Camera settings by GPMF key",
+            "type": "object"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/GoproStatsDto"
+          },
+          "timeLapse": {
+            "description": "A second of video is more than a second of real time",
+            "type": "boolean"
+          },
+          "track": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoproTrackDto"
+              }
+            ],
+            "description": "Null when there is no usable GPS track",
+            "nullable": true
+          }
+        },
+        "required": [
+          "camera",
+          "duration",
+          "events",
+          "gps",
+          "gpsTime",
+          "hilights",
+          "muid",
+          "series",
+          "settings",
+          "stats",
+          "timeLapse",
+          "track"
+        ],
+        "type": "object"
+      },
+      "GoproEventsDto": {
+        "properties": {
+          "airtime": {
+            "items": {
+              "$ref": "#/components/schemas/GoproAirtimeDto"
+            },
+            "type": "array"
+          },
+          "crashes": {
+            "description": "Suspected crashes",
+            "items": {
+              "$ref": "#/components/schemas/GoproCrashDto"
+            },
+            "type": "array"
+          },
+          "impacts": {
+            "items": {
+              "$ref": "#/components/schemas/GoproImpactDto"
+            },
+            "type": "array"
+          },
+          "loud": {
+            "description": "The loudest moments",
+            "items": {
+              "$ref": "#/components/schemas/GoproLoudDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "airtime",
+          "crashes",
+          "impacts",
+          "loud"
+        ],
+        "type": "object"
+      },
+      "GoproGpsSummaryDto": {
+        "properties": {
+          "ascent": {
+            "description": "Total climb in metres",
+            "format": "double",
+            "type": "number"
+          },
+          "averageSpeed": {
+            "description": "Average speed in m/s",
+            "format": "double",
+            "type": "number"
+          },
+          "descent": {
+            "description": "Total descent in metres",
+            "format": "double",
+            "type": "number"
+          },
+          "distance": {
+            "description": "Distance along the ground in metres",
+            "format": "double",
+            "type": "number"
+          },
+          "maxAltitude": {
+            "description": "Highest altitude in metres",
+            "format": "double",
+            "type": "number"
+          },
+          "maxSpeed": {
+            "description": "Top speed in m/s",
+            "format": "double",
+            "type": "number"
+          },
+          "minAltitude": {
+            "description": "Lowest altitude in metres",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "ascent",
+          "averageSpeed",
+          "descent",
+          "distance",
+          "maxAltitude",
+          "maxSpeed",
+          "minAltitude"
+        ],
+        "type": "object"
+      },
+      "GoproGpsTimeDto": {
+        "properties": {
+          "end": {
+            "description": "GPS time of the last frame, in milliseconds since the Unix epoch (UTC)",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "start": {
+            "description": "GPS time of the first frame, in milliseconds since the Unix epoch (UTC)",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "end",
+          "start"
+        ],
+        "type": "object"
+      },
+      "GoproHilightDto": {
+        "properties": {
+          "hlmt": {
+            "description": "Listed in the HLMT records of the file",
+            "type": "boolean"
+          },
+          "hmmt": {
+            "description": "Listed in the HMMT box of the file",
+            "type": "boolean"
+          },
+          "time": {
+            "description": "Milliseconds from the start of the video",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": {
+            "description": "HLMT type, e.g. MANL for a manual HiLight",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "hlmt",
+          "hmmt",
+          "time",
+          "type"
+        ],
+        "type": "object"
+      },
+      "GoproImpactDto": {
+        "properties": {
+          "g": {
+            "description": "Peak acceleration in g",
+            "format": "double",
+            "type": "number"
+          },
+          "t": {
+            "description": "Seconds from the start of the video",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "g",
+          "t"
+        ],
+        "type": "object"
+      },
+      "GoproLoudDto": {
+        "properties": {
+          "db": {
+            "description": "Peak audio level in dBFS",
+            "format": "double",
+            "type": "number"
+          },
+          "t": {
+            "description": "Seconds from the start of the video",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "db",
+          "t"
+        ],
+        "type": "object"
+      },
+      "GoproSeriesDto": {
+        "description": "One value per second of video; null where the sensor has no reading",
+        "properties": {
+          "audioPeak": {
+            "description": "Audio level (peak) in dBFS",
+            "items": {
+              "format": "double",
+              "nullable": true,
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "audioRms": {
+            "description": "Audio level (RMS) in dBFS",
+            "items": {
+              "format": "double",
+              "nullable": true,
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "gMax": {
+            "description": "Highest acceleration in g",
+            "items": {
+              "format": "double",
+              "nullable": true,
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "lean": {
+            "description": "Sideways tilt in degrees, relative to how the camera is usually held",
+            "items": {
+              "format": "double",
+              "nullable": true,
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "micWet": {
+            "description": "1 when the microphone is wet",
+            "items": {
+              "format": "double",
+              "nullable": true,
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "wind": {
+            "description": "Wind meter, 0 to 100",
+            "items": {
+              "format": "double",
+              "nullable": true,
+              "type": "number"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "audioPeak",
+          "audioRms",
+          "gMax",
+          "lean",
+          "micWet",
+          "wind"
+        ],
+        "type": "object"
+      },
+      "GoproStatsDto": {
+        "properties": {
+          "airtimeLongest": {
+            "description": "Longest time in the air in seconds",
+            "format": "double",
+            "type": "number"
+          },
+          "airtimeTotal": {
+            "description": "Total time in the air in seconds",
+            "format": "double",
+            "type": "number"
+          },
+          "audioPeak": {
+            "description": "Loudest audio level in dBFS",
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "maxG": {
+            "description": "Highest acceleration in g, smoothed",
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "rawPeakG": {
+            "description": "Highest acceleration in g, unsmoothed",
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "airtimeLongest",
+          "airtimeTotal",
+          "audioPeak",
+          "maxG",
+          "rawPeakG"
+        ],
+        "type": "object"
+      },
+      "GoproTrackDto": {
+        "description": "GPS track, about three points per second; all arrays have the same length",
+        "properties": {
+          "altitude": {
+            "description": "Altitude in metres",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "distance": {
+            "description": "Metres travelled since the first point",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "latitude": {
+            "description": "Latitude in degrees",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "longitude": {
+            "description": "Longitude in degrees",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "speed": {
+            "description": "Speed in m/s",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "t": {
+            "description": "Seconds from the start of the video",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "altitude",
+          "distance",
+          "latitude",
+          "longitude",
+          "speed",
+          "t"
+        ],
         "type": "object"
       },
       "HlsVideoResolution": {
