@@ -42,10 +42,96 @@ const readSections = (): Sections => {
   return sections;
 };
 
+/** The parts of the video element (or hls-video) that the panel needs. */
+export type GoproPlayer = Pick<
+  HTMLMediaElement,
+  'currentTime' | 'duration' | 'paused' | 'addEventListener' | 'removeEventListener'
+>;
+
+// While a video plays, the panel follows it about 15 times a second; `timeupdate` alone is only ~4 Hz.
+const FOLLOW_INTERVAL_MS = 66;
+
 class GoproManager {
   #actionMode = $state(read(ACTION_MODE_KEY) === true);
   #sections = $state(readSections());
   #focusToggle = false;
+
+  #player: GoproPlayer | undefined;
+  #playerAssetId = $state<string>();
+  #currentTime = $state(0);
+
+  /**
+  The video viewer calls this for the video it shows; the returned function detaches it again.
+  Only one player is followed at a time, the one attached last.
+  */
+  attachPlayer(player: GoproPlayer, assetId: string) {
+    this.#player = player;
+    this.#playerAssetId = assetId;
+    this.#currentTime = player.currentTime || 0;
+
+    let frame = 0;
+    let last = 0;
+    const update = () => {
+      this.#currentTime = player.currentTime || 0;
+    };
+    const follow = (now: number) => {
+      if (now - last >= FOLLOW_INTERVAL_MS) {
+        last = now;
+        update();
+      }
+      frame = requestAnimationFrame(follow);
+    };
+    const start = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(follow);
+    };
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      update();
+    };
+
+    const events: Array<[string, () => void]> = [
+      ['timeupdate', update],
+      ['seeked', update],
+      ['playing', start],
+      ['pause', stop],
+      ['ended', stop],
+    ];
+    for (const [event, handler] of events) {
+      player.addEventListener(event, handler);
+    }
+    if (!player.paused) {
+      start();
+    }
+
+    return () => {
+      cancelAnimationFrame(frame);
+      for (const [event, handler] of events) {
+        player.removeEventListener(event, handler);
+      }
+      if (this.#player === player) {
+        this.#player = undefined;
+        this.#playerAssetId = undefined;
+        this.#currentTime = 0;
+      }
+    };
+  }
+
+  /** Playback position in seconds of the given asset, or undefined when that asset is not the one playing. */
+  getTime(assetId: string) {
+    return this.#playerAssetId === assetId ? this.#currentTime : undefined;
+  }
+
+  /** Jump the player to a moment, if it shows the given asset. */
+  seek(assetId: string, seconds: number) {
+    const player = this.#player;
+    if (!player || this.#playerAssetId !== assetId) {
+      return;
+    }
+    const end = Number.isFinite(player.duration) ? player.duration : Infinity;
+    player.currentTime = Math.min(Math.max(0, seconds), end);
+    this.#currentTime = player.currentTime;
+  }
 
   get actionMode() {
     return this.#actionMode;
@@ -85,6 +171,9 @@ class GoproManager {
     this.#actionMode = false;
     this.#sections = defaultSections();
     this.#focusToggle = false;
+    this.#player = undefined;
+    this.#playerAssetId = undefined;
+    this.#currentTime = 0;
   }
 }
 

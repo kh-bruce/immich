@@ -64,3 +64,15 @@ export const goproData = (overrides: Partial<GoproDataDto> = {}): GoproDataDto =
   stats: { maxG: 5.43, rawPeakG: 8.7, airtimeTotal: 2.66, airtimeLongest: 0.71, audioPeak: -3 },
   ...overrides,
 });
+
+/** Stands in for the video element that VideoNativeViewer attaches to goproManager. */
+export class FakePlayer extends EventTarget {
+  currentTime = 0;
+  duration = 102.2;
+  paused = true;
+
+  playTo(seconds: number) {
+    this.currentTime = seconds;
+    this.dispatchEvent(new Event('timeupdate'));
+  }
+}

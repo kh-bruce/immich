@@ -21,6 +21,7 @@
   import { delay, getDimensions } from '#lib/utils/asset-utils.ts';
   import { getByteUnitString } from '#lib/utils/byte-units.ts';
   import { getCameraName } from '#lib/utils/camera-utils.ts';
+  import { formatFps } from '#lib/utils/gopro.ts';
   import { getParentPath } from '#lib/utils/tree-utils.ts';
   import { AssetMediaSize, getAssetInfo, type AlbumResponseDto, type AssetResponseDto } from '@immich/sdk';
   import { Icon, IconButton, Link, LoadingSpinner, Text } from '@immich/ui';
@@ -196,6 +197,9 @@
                 {/if}
                 {const { width, height } = $derived(getDimensions(asset.exifInfo))}
                 <p>{width} × {height}</p>
+              {/if}
+              {#if asset.exifInfo?.fps}
+                <p>{formatFps(asset.exifInfo.fps)}</p>
               {/if}
               {#if asset.exifInfo?.fileSizeInByte}
                 <p>{getByteUnitString(asset.exifInfo.fileSizeInByte, $locale)}</p>

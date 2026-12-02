@@ -7,7 +7,7 @@
 | 步驟 | 內容 | 狀態 |
 |---|---|---|
 | 1 | **Action 模式的框架**：讀取 GoPro 資料、標題列的開關、不支援時的提示、四個可收合的區塊（只有標題和摘要） | 完成（2026-12-03） |
-| 2 | **基本資訊和 HiLight**：拍攝設定、相機、影片 ID、GPS 時間；HiLight 清單；播放器時間軸上的書籤；面板和播放器之間的時間同步 | 還沒做 |
+| 2 | **基本資訊和 HiLight**：拍攝設定、相機、影片 ID、GPS 時間；HiLight 清單；播放器時間軸上的書籤；面板和播放器之間的時間同步；一般資訊面板的影格率 | 完成（2026-12-03） |
 | 3 | **軌跡**：地圖（軌跡線、起點、終點、目前位置）、一般資訊面板的「GoPro 軌跡」和「開啟 Action 模式」按鈕、軌跡區塊的摘要和海拔剖面 | 還沒做 |
 | 4 | **感測器事件（A 版型）**：速度、海拔、已完成距離、騰空、衝擊、音量峰值、疑似摔車、上一個和下一個事件、其他數據 | 還沒做 |
 | 5 | **整體驗證**：用真實影片逐項對照設計稿和 SPEC，淺色和深色模式、窄螢幕；更新 `CLAUDE.md` | 還沒做 |
@@ -17,7 +17,8 @@
 - **資料來源**：第 1 部分的 `GET /api/assets/{id}/gopro`（SDK 的 `getAssetGopro`）。回傳 `gopro: null` 就是不支援 Action 模式。
 - **少改 Immich 原有的檔案**，跟第 1 部分一樣，之後升級比較不容易衝突。
   - 新的程式放在 `web/src/lib/components/gopro/`、`web/src/lib/managers/gopro-manager.svelte.ts`、`web/src/lib/queries/gopro.query.ts`。
-  - 原有的檔案只動 `DetailPanel.svelte`（開關和切換內容）、`VideoNativeViewer.svelte`（時間同步和 HiLight 書籤），以及兩個翻譯檔。
+  - 原有的檔案只動 `DetailPanel.svelte`（開關、切換內容、尺寸列的影格率）、`VideoNativeViewer.svelte`（時間同步和 HiLight 書籤），以及兩個翻譯檔。
+  - 伺服器只動 `server/src/dtos/exif.dto.ts`（多回傳影格率，見第 2 步），以及跟著重新產生的 OpenAPI 和 SDK。
 - **淺色和深色模式**：設計稿只有深色。顏色一律用 Immich 的 Tailwind 色票和 `dark:` 寫法，不寫死深色的色碼。HiLight 的黃色 `#ffb400` 兩種模式都用。
 - **文字**：照 Immich 的做法放在 `i18n/en.json`，另外加 `i18n/zh_Hant.json` 的繁體中文。key 一律用 `gopro_` 開頭。
 - **單位**：伺服器給公尺/秒、公尺、秒。換算成 km/h 和「分:秒」在網頁做。
@@ -27,6 +28,7 @@
 
 - **路線辨識是第 3 部分**，所以第 2 部分先不做這些：地圖上依難度上色的路線、目前位置旁邊的路線名稱（先只顯示速度）、「經過的 Whistler 路線」清單和信心程度、OpenStreetMap 版本的說明、感測器區塊右上角的路線名稱。第 3 部分做好路線辨識後再補上。
 - 設計稿裡的這些東西 SPEC 沒有寫，先不做：軌跡區塊的「GPX」下載按鈕、「新功能」標籤、感測器版型的切換鈕（只有 A）。
+- **錄影 ID 顯示完整的 32 bytes**（8 組，分兩行）。設計稿只有前 4 組「33221100-77665544-BBAA9988-FFEEDDCC」，但開發版 40 支影片的前 4 組全部一樣，是相機的部分，每支影片不同的是後 4 組。見第 2 步。
 - **Action 模式盡量簡單**（使用者，2026-12-03）：不顯示描述欄，GoPro 影片也一樣。不支援的項目（照片、沒有 GoPro 資料的影片）只顯示一句「這個項目不支援 Action 模式」，不分照片和影片，也沒有長的說明。
 
 ## 驗證方式
@@ -80,3 +82,87 @@
   ```
 - 測試裡要用到 `@immich/ui` 的 `IconButton`（需要 TooltipProvider）或 query 的元件，用 `test/unit/mocks/ComponentHost.svelte` 包起來。
 - 測試資料：`test/unit/gopro-data.ts` 的 `goproData()`，數字照 GX012161。
+
+## 第 2 步：基本資訊和 HiLight
+
+### 做了什麼
+
+- **基本資訊**（`utils/gopro-basic-info.ts`、`GoproBasicInfo.svelte`）：四張卡片。檔案裡沒有的項目不顯示，整張卡片都沒有內容就整張不顯示。
+  - 拍攝設定：解析度（例如「2.7K 4:3 (2704 × 2028)」）、影格率、視角和角度、防震、水平鎖定、Protune、白平衡、ISO 範圍、曝光補償、銳利度、色彩、快門、方向。
+    - 值來自 GPMF 的設定：`VFOV`、`ZFOV`、`EISE`、`EISA`、`HLVL`、`PRTN`、`PTWB`、`PIMN`、`PIMX`、`PTEV`、`PTSH`、`PTCL`、`EXPT`、`OREN`。
+    - 認得的代碼會翻譯，例如 `W` 是「寬角」、`HS Boost` 是「HyperSmooth Boost 開」。不認得的照原樣顯示。
+  - 相機資訊：型號、序號、韌體。
+  - 影片 ID：錄影 ID。不顯示分段（使用者，2026-12-03）。
+  - GPS 標準時間：開始和結束時間（UTC，到 0.1 秒）。當地時間用 Immich 記錄的拍攝時區換算。
+  - 區塊標題的摘要從「HERO9 Black」變成「HERO9 Black · 2.7K · 寬角」。
+- **錄影 ID**：伺服器給的是檔案裡 32 bytes 的 `MUID`，畫面上顯示成 8 組 little-endian 的 16 進位數字，分兩行、等寬字。
+  - 原本照設計稿只顯示前 4 組。用真實影片看時發現每支都一樣：開發版的 40 支影片前 4 組全部是 `33221100-77665544-BBAA9988-FFEEDDCC`，GPMF 裡的 `MUID` 設定也只有這 4 組。
+  - 每支影片不同的是後 4 組，例如 GX012161 是 `04030201-08070605-00000A09-00000000`。所以改成顯示全部。
+- **影格率**（使用者決定改伺服器，2026-12-03）：
+  - Immich 掃描影片時本來就把影格率存在 `asset_exif.fps`，查詢也有選，只是 API 沒有回傳。伺服器的 `dtos/exif.dto.ts` 加 2 行，`exifInfo` 就多了 `fps`。
+  - 一般資訊面板的尺寸那一列加上影格率，例如 GX012161 是「5 MP 2028 × 2704 59.94fps 735.9 MiB」。所有影片都會顯示，不限 GoPro；照片沒有影格率，不顯示。
+  - Action 模式的拍攝設定在解析度下面多一列「影格率」。
+  - 格式照使用者給的樣子：最多 2 位小數、數字和 fps 中間不空格，例如「59.94fps」「24fps」。
+  - OpenAPI（`open-api/immich-openapi-specs.json`）和網頁用的 SDK（`packages/sdk/src/fetch-client.ts`）重新產生。手機 App 的 Dart SDK 沒有重新產生，跟第 1 部分一樣。
+- **HiLight 清單**（`GoproHilightList.svelte`）：
+  - 每個 HiLight 一列，顯示時間和那一刻的速度。沒有 GPS 軌跡的影片只顯示時間。
+  - 點一下就跳到那個時間，剛好停在 HiLight 上。跳到事件前 1.5 秒是感測器事件的做法，HiLight 不用。
+  - 播放到某個 HiLight 前後 1.5 秒內，那一列用淡黃色底標出來。
+  - 沒有 HiLight 時顯示「這支影片沒有 HiLight」。
+- **播放器上的書籤**（`GoproHilightMarkers.svelte`）：時間軸正上方的黃色書籤，位置跟時間軸對齊，點了跳到那個時間。跟播放控制一起出現、一起淡出。Action 模式沒開也會顯示（SPEC 第 1 節）。
+- **時間同步**（`gopro-manager.svelte.ts`）：
+  - 播放器把影片元素交給 manager。播放中每秒更新約 15 次，暫停、跳轉時馬上更新。第 4 步的即時儀表也會用到。
+  - 面板裡的「跳到」透過 manager 移動播放位置，只會動到正在播放的這支影片。
+- **改到 Immich 原有的檔案**，原本的內容都沒動：
+  - `VideoNativeViewer.svelte` 加了 6 行（2 行 import、把播放器交給 manager 的 1 行和註解、時間軸上方的書籤 1 行）。
+  - `DetailPanel.svelte` 再加 4 行（1 行 import、尺寸列的影格率 3 行）。
+  - 伺服器的 `dtos/exif.dto.ts` 加 2 行，另外新增測試 `dtos/exif.dto.spec.ts`。
+- **翻譯**：兩個翻譯檔各再加 42 個 `gopro_` 開頭的 key。
+
+### 使用者的決定（2026-12-03）
+
+- 第 2 步做完時有兩項跟 SPEC 不一樣，請使用者決定：
+  - **影格率**：網頁原本拿不到（Immich 和 GoPro 的 API 都沒有）。決定改伺服器，做法見上面。
+  - **分段**：SPEC 原本寫「第 1 段，共 1 段」，但一個檔案自己不知道同一次錄影總共有幾段。決定整列拿掉，SPEC 也改了。
+
+### 驗證結果（2026-12-03）
+
+- 新增 21 個單元測試，GoPro 相關的測試共 40 個，全部通過。
+  - 格式化 6 個、基本資訊 6 個、manager 的時間同步 3 個、HiLight 清單和書籤 5 個、區塊 1 個。
+  - 基本資訊用 GX012161 的真實設定值比對每一列，也測了開發版裡出現過的其他值（HyperSmooth Boost、自動白平衡、上下顛倒、防震關）。
+- `tsc`、`svelte-check`、eslint、prettier 通過。
+- 網頁全部的單元測試：483 個裡 482 個通過。1 個是 Immich 原有的搜尋頁測試逾時，跟第 1 步一樣，單獨重跑通過。
+- 伺服器：新增 2 個單元測試（`mapExif` 的影格率，影片有值、照片是 null）。伺服器全部的單元測試通過，共 2,517 個。`tsc`、eslint、prettier 通過。
+- **開發版畫面**：用無頭 Chromium 登入開發版，深色和淺色各一輪，語言是繁體中文。
+  - 一般資訊（Action 模式關閉）：GX012161 的尺寸列是「5 MP 2028 × 2704 59.94fps 735.9 MiB」，一行放得下。照片是「5 MP 2704 × 2028 1.2 MiB」，沒有影格率。
+  - GX012161 的基本資訊每一列都跟上面的單元測試一致，解析度下面是「影格率 59.94fps」，影片 ID 只有錄影 ID。當地時間是「2025-07-14 19:23:48 (GMT-07:00)」。
+  - HiLight 清單是「0:33 10 km/h」「0:37 11 km/h」「0:56 32 km/h」。
+  - 點 0:37 那一列：影片跳到 37.7 秒，那一列變成淡黃色底。
+  - 點播放器上第 3 個書籤：影片跳到 56.8 秒，清單改標 0:56 那一列。
+  - 書籤的位置是 33.1%、36.7%、55.4%，跟時間軸對齊（截圖上書籤剛好在進度條的位置）。
+  - 滑鼠離開幾秒後，書籤跟播放控制一起淡出（透明度 0）。滑鼠一動又出現。
+  - 縮時影片 GX012055 和沒有 GPS 定位的 GX011990：HiLight 是 0 個、播放器上沒有書籤。基本資訊的摘要分別是「HERO9 Black · 4K · 線性」和「HERO9 Black · 2.7K · 寬角」。沒有 GPS 定位的影片不顯示「GPS 標準時間」卡片。
+  - 整個過程瀏覽器沒有錯誤。
+  - 基本資訊的摘要在 360px 寬的面板裡會被截成「HERO9 Black · 2.7K · 寬…」。設計稿也是同樣的寬度、字級和省略號，所以沒改。
+
+### 開發環境的注意事項
+
+- 截圖用的無頭 Chromium 可以播放開發版的影片，跳轉可以直接在瀏覽器裡測。
+- media-chrome 的播放控制是用透明度淡出，Playwright 的 `isVisible()` 看不出來，要看 `opacity` 和 `media-controller` 的 `userinactive` 屬性。
+- 測試資料的 `factory.asset()` 一定會補上 EXIF 的寬高和時區。要測「沒有」的情況，得在 `exifInfo` 裡明確設成 `null`。
+- 瀏覽器會把 `style.left` 的百分比四捨五入到小數 4 位，測位置時要用 `toBeCloseTo`。
+- **伺服器的單元測試**要指定設定檔，不然找不到 `src/...` 的 import：
+  ```
+  MSYS_NO_PATHCONV=1 docker exec -w /usr/src/app/server gopro_server npx vitest run --config test/vitest.config.mjs
+  ```
+- **改了伺服器的 DTO 之後**，照這個順序：
+  1. `docker restart gopro_server`，等它重新編譯 `dist`（約 5 分鐘）。
+  2. 在 `server/` 跑 `node ./dist/bin/sync-open-api.js`，更新 `open-api/immich-openapi-specs.json`。
+  3. 在 repo 根目錄跑 `oazapfts --optimistic --argumentStyle=object --useEnumType --allSchemas open-api/immich-openapi-specs.json packages/sdk/src/fetch-client.ts`。
+  4. 在 `packages/sdk` 跑 `npx tsc`。網頁用的是編好的 SDK（`build/`），不編的話網頁的型別看不到新欄位。
+  5. `docker restart gopro_web`。
+- 產生出來的 OpenAPI 和 SDK 檔案過不了網頁的 prettier 檢查。Immich 原版的這兩個檔也一樣，所以維持產生出來的樣子，不要格式化。
+- **`mise.lock` 會被改到**：整組開發環境重新啟動時，`gopro_init` 容器會跑 `mise install`，順便改寫 `mise.lock`（加上 linux-arm64 的項目）。這不是 GoPro 的改動，不要提交。
+- 這個 repo 的 eslint 會要求：
+  - Svelte 的 `{const x = $derived(...)}` 寫法，不要用舊的 `{@const}`。
+  - 黃色寫成 Tailwind 的 `logo-yellow`（`app.css` 的 `--color-logo-yellow: #ffb400`）。

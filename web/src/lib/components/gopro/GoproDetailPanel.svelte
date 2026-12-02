@@ -50,7 +50,7 @@
   </div>
 {:else if goproQuery.data}
   <div class="pb-10">
-    <GoproActionSections data={goproQuery.data} />
+    <GoproActionSections {asset} data={goproQuery.data} />
   </div>
 {:else}
   <GoproUnsupportedNotice />

@@ -22977,6 +22977,13 @@
             "nullable": true,
             "type": "number"
           },
+          "fps": {
+            "default": null,
+            "description": "Video frame rate",
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
           "iso": {
             "default": null,
             "description": "ISO sensitivity",

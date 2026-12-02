@@ -1,16 +1,20 @@
 <script lang="ts">
+  import GoproBasicInfo from '#lib/components/gopro/GoproBasicInfo.svelte';
+  import GoproHilightList from '#lib/components/gopro/GoproHilightList.svelte';
   import GoproSection from '#lib/components/gopro/GoproSection.svelte';
+  import { getBasicInfo, getBasicSummary } from '#lib/utils/gopro-basic-info.ts';
   import { HILIGHT_COLOR, getEventCounts, getTrackSummary } from '#lib/utils/gopro.ts';
-  import type { GoproDataDto } from '@immich/sdk';
+  import type { AssetResponseDto, GoproDataDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
   import { mdiBookmark, mdiCamera, mdiFlash, mdiMapMarkerPath, mdiPulse } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
   interface Props {
+    asset: AssetResponseDto;
     data: GoproDataDto;
   }
 
-  let { data }: Props = $props();
+  let { asset, data }: Props = $props();
 
   const counts = $derived(getEventCounts(data));
 
@@ -33,7 +37,9 @@
   <span class="min-w-0 text-xs text-muted">{$t('gopro_action_mode_sticky')}</span>
 </div>
 
-<GoproSection key="basic" icon={mdiCamera} title={$t('gopro_section_basic')} summary={data.camera.model ?? undefined} />
+<GoproSection key="basic" icon={mdiCamera} title={$t('gopro_section_basic')} summary={getBasicSummary($t, data, asset)}>
+  <GoproBasicInfo groups={getBasicInfo($t, data, asset)} />
+</GoproSection>
 
 <GoproSection
   key="track"
@@ -48,6 +54,8 @@
   iconColor={HILIGHT_COLOR}
   title={$t('gopro_section_hilight')}
   summary={$t('gopro_hilight_count', { values: { count: data.hilights.length } })}
-/>
+>
+  <GoproHilightList assetId={asset.id} {data} />
+</GoproSection>
 
 <GoproSection key="sensor" icon={mdiPulse} title={$t('gopro_section_sensor')} summary={sensorSummary} />

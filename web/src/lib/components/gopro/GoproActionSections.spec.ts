@@ -3,10 +3,14 @@ import GoproActionToggle from '#lib/components/gopro/GoproActionToggle.svelte';
 import GoproUnsupportedNotice from '#lib/components/gopro/GoproUnsupportedNotice.svelte';
 import { goproManager } from '#lib/managers/gopro-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
+import { factory } from '#test/unit/factories.ts';
 import { goproData } from '#test/unit/gopro-data.ts';
 import ComponentHost from '#test/unit/mocks/ComponentHost.svelte';
+import { AssetTypeEnum } from '@immich/sdk';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
+
+const asset = factory.asset({ type: AssetTypeEnum.Video, originalFileName: 'GX012161.MP4', width: 2028, height: 2704 });
 
 // A section header is named by its title followed by its summary.
 const header = (title: string) => page.getByRole('button', { name: new RegExp(String.raw`^${title}\b`) });
@@ -16,7 +20,7 @@ describe('GoproActionSections', () => {
   afterAll(() => goproManager.reset());
 
   it('shows the four sections, with basic info collapsed', async () => {
-    await render(GoproActionSections, { data: goproData() });
+    await render(GoproActionSections, { asset, data: goproData() });
 
     await expect.element(page.getByText('gopro_action_mode_sticky')).toBeVisible();
     await expect.element(header('gopro_section_basic')).toHaveAttribute('aria-expanded', 'false');
@@ -26,9 +30,11 @@ describe('GoproActionSections', () => {
   });
 
   it('summarises each section in its header', async () => {
-    await render(GoproActionSections, { data: goproData() });
+    await render(GoproActionSections, { asset, data: goproData() });
 
-    await expect.element(header('gopro_section_basic')).toHaveTextContent('gopro_section_basic HERO9 Black');
+    await expect
+      .element(header('gopro_section_basic'))
+      .toHaveTextContent('gopro_section_basic HERO9 Black · 2.7K · gopro_fov_wide');
     await expect.element(header('gopro_section_track')).toHaveTextContent('gopro_section_track 600 m · −91 m');
     await expect
       .element(header('gopro_section_hilight'))
@@ -37,20 +43,26 @@ describe('GoproActionSections', () => {
   });
 
   it('says when there is no GPS track or no sensor data', async () => {
-    await render(GoproActionSections, { data: goproData({ gps: null, track: null, series: null }) });
+    await render(GoproActionSections, { asset, data: goproData({ gps: null, track: null, series: null }) });
 
     await expect.element(header('gopro_section_track')).toHaveTextContent('gopro_section_track gopro_no_gps_track');
     await expect.element(header('gopro_section_sensor')).toHaveTextContent('gopro_section_sensor gopro_no_sensor_data');
   });
 
   it('marks time-lapse videos in the sensor header', async () => {
-    await render(GoproActionSections, { data: goproData({ timeLapse: true }) });
+    await render(GoproActionSections, { asset, data: goproData({ timeLapse: true }) });
 
     await expect.element(header('gopro_section_sensor')).toHaveTextContent('gopro_section_sensor gopro_time_lapse');
   });
 
+  it('lists the HiLights in their section', async () => {
+    await render(GoproActionSections, { asset, data: goproData() });
+
+    expect(page.getByRole('button', { name: 'gopro_hilight_jump' }).elements()).toHaveLength(3);
+  });
+
   it('collapses and expands a section', async () => {
-    await render(GoproActionSections, { data: goproData() });
+    await render(GoproActionSections, { asset, data: goproData() });
 
     await userEvent.click(header('gopro_section_track'));
     await expect.element(header('gopro_section_track')).toHaveAttribute('aria-expanded', 'false');
@@ -58,6 +70,10 @@ describe('GoproActionSections', () => {
 
     await userEvent.click(header('gopro_section_basic'));
     await expect.element(header('gopro_section_basic')).toHaveAttribute('aria-expanded', 'true');
+    await expect.element(page.getByText('gopro_basic_shooting')).toBeVisible();
+    await expect
+      .element(page.getByText('33221100-77665544-BBAA9988-FFEEDDCC-04030201-08070605-00000A09-00000000'))
+      .toBeVisible();
   });
 });
 

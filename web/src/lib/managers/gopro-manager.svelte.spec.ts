@@ -1,4 +1,5 @@
 import { goproManager } from '#lib/managers/gopro-manager.svelte.ts';
+import { FakePlayer } from '#test/unit/gopro-data.ts';
 
 describe('goproManager', () => {
   beforeEach(() => goproManager.reset());
@@ -36,5 +37,52 @@ describe('goproManager', () => {
 
     goproManager.toggleActionMode();
     expect(goproManager.takeToggleFocus()).toBe(false);
+  });
+
+  describe('player', () => {
+    it('follows the playback position of the attached video only', () => {
+      const player = new FakePlayer();
+      goproManager.attachPlayer(player, 'video-1');
+
+      player.playTo(12.5);
+      expect(goproManager.getTime('video-1')).toBe(12.5);
+      expect(goproManager.getTime('video-2')).toBeUndefined();
+    });
+
+    it('seeks within the video, and ignores other assets', () => {
+      const player = new FakePlayer();
+      goproManager.attachPlayer(player, 'video-1');
+
+      goproManager.seek('video-1', 33.9);
+      expect(player.currentTime).toBe(33.9);
+      expect(goproManager.getTime('video-1')).toBe(33.9);
+
+      goproManager.seek('video-1', -3);
+      expect(player.currentTime).toBe(0);
+      goproManager.seek('video-1', 500);
+      expect(player.currentTime).toBe(102.2);
+
+      goproManager.seek('video-2', 10);
+      expect(player.currentTime).toBe(102.2);
+    });
+
+    it('stops following when detached, but not when an older player detaches late', () => {
+      const first = new FakePlayer();
+      const detachFirst = goproManager.attachPlayer(first, 'video-1');
+      const second = new FakePlayer();
+      const detachSecond = goproManager.attachPlayer(second, 'video-2');
+
+      detachFirst();
+      second.playTo(4);
+      expect(goproManager.getTime('video-2')).toBe(4);
+
+      first.playTo(9);
+      expect(goproManager.getTime('video-1')).toBeUndefined();
+
+      detachSecond();
+      expect(goproManager.getTime('video-2')).toBeUndefined();
+      goproManager.seek('video-2', 10);
+      expect(second.currentTime).toBe(4);
+    });
   });
 });
