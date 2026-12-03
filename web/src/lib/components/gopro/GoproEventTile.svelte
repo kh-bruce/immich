@@ -1,4 +1,5 @@
 <script lang="ts">
+  import GoproAirIcon from '#lib/components/gopro/GoproAirIcon.svelte';
   import {
     EVENT_COLORS,
     formatIn,
@@ -87,16 +88,7 @@
 
   <div class="flex items-center gap-1.5 text-sm whitespace-nowrap text-muted">
     {#if kind === 'airtime'}
-      <svg class="size-[18px] shrink-0 {colors.icon}" viewBox="0 0 24 24" aria-hidden="true">
-        <path
-          d="M2.5,20C5.5,9.5 18.5,9.5 21.5,20"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.4"
-          stroke-linecap="round"
-        />
-        <circle cx="12" cy="7" r="3" fill="currentColor" />
-      </svg>
+      <GoproAirIcon class="size-[18px] {colors.icon}" />
     {:else if icon}
       <Icon {icon} size="18" class="shrink-0 {isCrash && events.length === 0 ? 'text-muted' : colors.icon}" />
     {/if}

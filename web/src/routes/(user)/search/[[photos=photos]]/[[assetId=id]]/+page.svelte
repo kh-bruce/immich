@@ -14,16 +14,25 @@
   import FavoriteAction from '#lib/components/timeline/actions/FavoriteAction.svelte';
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import { QueryParameter } from '#lib/constants.ts';
+  import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
   import type { TimelineAsset, Viewport } from '#lib/managers/timeline-manager/types.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
+  import { getSearchStatisticsQuery } from '#lib/queries/search.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import { lang, locale } from '#lib/stores/preferences.store.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import { parseUtcDate } from '#lib/utils/date-time.ts';
+  import {
+    getGoproTermLabel,
+    getGoproTermValue,
+    getStatisticsDto,
+    hasGoproTerms,
+    isGoproTerm,
+  } from '#lib/utils/gopro-search.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { isAlbumsRoute, isPeopleRoute } from '#lib/utils/navigation.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
@@ -40,6 +49,7 @@
   } from '@immich/sdk';
   import { ActionButton, CommandPaletteDefaultProvider, Icon, IconButton, LoadingSpinner } from '@immich/ui';
   import { mdiArrowLeft, mdiClose, mdiDotsVertical, mdiImageOffOutline, mdiSelectAll } from '@mdi/js';
+  import { createQuery } from '@tanstack/svelte-query';
   import { onMount, tick, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import { afterNavigate, goto } from '$app/navigation';
@@ -67,6 +77,14 @@
   let searchQuery = $derived(page.url.searchParams.get(QueryParameter.QUERY));
   let terms = $derived<SearchTerms>(searchQuery ? JSON.parse(searchQuery) : {});
   let searchTermKeys = $derived(getObjectKeys(terms));
+
+  // A search with GoPro conditions says how many videos it found (gopro/PART3.md, step 5). A smart search has no count.
+  const isGoproSearch = $derived(hasGoproTerms(terms));
+  const goproCountDto = $derived(isGoproSearch ? getStatisticsDto(terms) : undefined);
+  const goproCount = createQuery(() => ({
+    ...getSearchStatisticsQuery(goproCountDto ?? {}),
+    enabled: !!goproCountDto,
+  }));
 
   $effect(() => {
     // we want this to *only* be reactive on `terms`
@@ -173,6 +191,9 @@
   }
 
   function getHumanReadableSearchKey(key: keyof SearchTerms): string {
+    if (isGoproTerm(key)) {
+      return getGoproTermLabel($t, key);
+    }
     const keyMap: Partial<Record<keyof SearchTerms, string>> = {
       takenAfter: $t('start_date'),
       takenBefore: $t('end_date'),
@@ -298,6 +319,8 @@
                 {/await}
               {:else if searchKey === 'rating'}
                 {$t('rating_count', { values: { count: value ?? 0 } })}
+              {:else if isGoproTerm(searchKey)}
+                {getGoproTermValue($t, searchKey, value)}
               {:else if value === null || value === ''}
                 {$t('unknown')}
               {:else}
@@ -318,6 +341,21 @@
         </div>
       {/each}
     </div>
+    {#if goproCountDto}
+      <!-- the line keeps its place while the count loads, so the results do not move down -->
+      <p
+        class={['mt-3 text-center text-sm', goproCount.data === undefined && 'invisible']}
+        aria-live="polite"
+        data-gopro-result-count
+        data-count={goproCount.data}
+      >
+        <FormatMessage key="gopro_search_count" values={{ count: goproCount.data ?? 0 }}>
+          {#snippet children({ message })}
+            <b class="tabular-nums">{message}</b>
+          {/snippet}
+        </FormatMessage>
+      </p>
+    {/if}
   </section>
 {/if}
 
@@ -343,7 +381,9 @@
         <div class="flex flex-col content-center items-center text-center">
           <Icon icon={mdiImageOffOutline} size="3.5em" />
           <p class="mt-5 text-3xl font-medium">{$t('no_results')}</p>
-          <p class="text-base font-normal">{$t('no_results_description')}</p>
+          <p class="text-base font-normal">
+            {isGoproSearch ? $t('gopro_search_no_results') : $t('no_results_description')}
+          </p>
         </div>
       </div>
     {/if}

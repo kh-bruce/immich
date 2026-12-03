@@ -2,6 +2,7 @@ import { MediaType, QueryType, validQueryTypes } from '#lib/constants.ts';
 import { Route } from '#lib/route.ts';
 import type { SearchFilter } from '#lib/types.ts';
 import { asLocalTimeISO, parseUtcDate } from '#lib/utils/date-time.ts';
+import { fromGoproQuery, toGoproQuery } from '#lib/utils/gopro-search.ts';
 import { AssetTypeEnum, AssetVisibility, type MetadataSearchDto, type SmartSearchDto } from '@immich/sdk';
 import type { DateTime } from 'luxon';
 import { SvelteSet } from 'svelte/reactivity';
@@ -27,6 +28,11 @@ class SearchManager {
   setQueryType(queryType: SearchFilter['queryType']) {
     this.#filter.queryType = queryType;
     localStorage.setItem(QUERY_TYPE_STORAGE_KEY, queryType);
+  }
+
+  /** The search of the filter as it is now, e.g. to count its results before searching. */
+  getQuery() {
+    return this.#toQuery();
   }
 
   async submit() {
@@ -95,6 +101,7 @@ class SearchManager {
             ? MediaType.Video
             : MediaType.All,
       rating: searchQuery.rating,
+      gopro: fromGoproQuery(searchQuery),
     };
   }
 
@@ -134,6 +141,7 @@ class SearchManager {
       tagIds: this.filter.tagIds === null ? null : this.filter.tagIds.size > 0 ? [...this.filter.tagIds] : undefined,
       type,
       rating: this.filter.rating,
+      ...toGoproQuery(this.filter.gopro),
     };
   }
 

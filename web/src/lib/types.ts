@@ -1,4 +1,5 @@
 import { MediaType } from '#lib/constants.ts';
+import type { GoproSearchFilter } from '#lib/utils/gopro-search.ts';
 import type { QueueResponseDto } from '@immich/sdk';
 import type { ActionItem } from '@immich/ui';
 import type { DateTime } from 'luxon';
@@ -74,6 +75,7 @@ export type SearchFilter = {
   display: SearchDisplayFilters;
   mediaType: MediaType;
   rating?: number | null;
+  gopro: GoproSearchFilter;
 };
 
 export type PeopleFilter = {

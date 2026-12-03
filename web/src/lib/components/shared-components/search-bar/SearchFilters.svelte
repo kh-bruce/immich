@@ -1,6 +1,8 @@
 <script lang="ts">
+  import GoproSearchSection from '#lib/components/gopro/GoproSearchSection.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
+  import { hasGoproFilter } from '#lib/utils/gopro-search.ts';
   import { getAllTags, type PersonResponseDto, type TagResponseDto } from '@immich/sdk';
   import { Button, Text } from '@immich/ui';
   import {
@@ -13,6 +15,7 @@
     mdiMapMarker,
     mdiTagMultiple,
     mdiTune,
+    mdiVideo,
   } from '@mdi/js';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -86,6 +89,7 @@
   );
   let tagsTitle = $state<string>();
   let mediaTitle = $derived(getSearchMediaTitle(searchManager.filter.mediaType));
+  let goproTitle = $derived(hasGoproFilter(searchManager.filter.gopro) ? $t('gopro_search') : undefined);
 
   let filters = [
     {
@@ -127,6 +131,12 @@
       icon: mdiImage,
       title: $t('media'),
       activeTitle: () => mediaTitle,
+    },
+    {
+      name: 'gopro',
+      icon: mdiVideo,
+      title: $t('gopro_search'),
+      activeTitle: () => goproTitle,
     },
   ];
 
@@ -232,6 +242,8 @@
             <SearchTagsSection bind:title={tagsTitle} parentPromise={tagsPromise} />
           {:else if activeFilter === 'media'}
             <SearchMediaSection />
+          {:else if activeFilter === 'gopro'}
+            <GoproSearchSection />
           {/if}
         </div>
       {/if}
