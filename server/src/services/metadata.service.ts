@@ -33,6 +33,7 @@ import { getAssetFiles } from 'src/utils/asset.util.js';
 import { isAssetChecksumConstraint } from 'src/utils/database.js';
 import { mergeTimeZone } from 'src/utils/date.js';
 import { deriveGopro } from 'src/utils/gopro/derive.js';
+import { getGoproSearchColumns } from 'src/utils/gopro/search.js';
 import { getTrailData } from 'src/utils/gopro/trail-data.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched, isFaceImportEnabled } from 'src/utils/misc.js';
@@ -550,14 +551,7 @@ export class MetadataService extends BaseService {
       }
 
       const data = deriveGopro(raw, this.getTrailNetwork());
-      await this.goproRepository.upsert({
-        assetId: asset.id,
-        hilightCount: data.hilights.length,
-        distance: data.gps?.distance ?? null,
-        descent: data.gps?.descent ?? null,
-        maxSpeed: data.gps?.maxSpeed ?? null,
-        data,
-      });
+      await this.goproRepository.upsert({ assetId: asset.id, ...getGoproSearchColumns(data), data });
     } catch (error) {
       this.logger.warn(`Unable to read GoPro data of asset ${asset.id} (${asset.originalPath}): ${error}`);
     }

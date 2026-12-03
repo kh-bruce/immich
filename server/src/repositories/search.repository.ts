@@ -21,6 +21,7 @@ import {
   withExifInner,
   withSearchOrder,
 } from 'src/utils/database.js';
+import type { SearchGoproOptions } from 'src/utils/gopro/search.js';
 import { paginationHelper, type PaginationOptions } from 'src/utils/pagination.js';
 
 export interface SearchAssetIdOptions {
@@ -120,7 +121,8 @@ export interface SearchPaginationOptions {
   size: number;
 }
 
-type BaseAssetSearchOptions = SearchDateOptions &
+type BaseAssetSearchOptions = SearchGoproOptions &
+  SearchDateOptions &
   SearchIdOptions &
   SearchExifOptions &
   SearchOrderOptions &
@@ -153,7 +155,8 @@ export interface AssetSearchBuilderV3Options {
   order?: SearchOrder;
 }
 
-export type SmartSearchOptions = SearchDateOptions &
+export type SmartSearchOptions = SearchGoproOptions &
+  SearchDateOptions &
   SearchEmbeddingOptions &
   SearchExifOptions &
   SearchOneToOneRelationOptions &

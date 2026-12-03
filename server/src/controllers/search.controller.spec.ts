@@ -125,6 +125,45 @@ describe(SearchController.name, () => {
       );
     });
 
+    it('should accept the GoPro conditions', async () => {
+      const goproConditions = {
+        goproHasHilight: true,
+        goproHasTrack: false,
+        goproMinSpeed: 6.9,
+        goproMinDistance: 500,
+        goproMinDescent: 50,
+        goproHasCrash: true,
+        goproMinAirtime: 0.5,
+        goproMinImpact: 6.5,
+        goproIsLoud: true,
+      };
+      const { status } = await request(ctx.getHttpServer()).post('/search/metadata').send(goproConditions);
+      expect(status).toBe(200);
+      expect(service.searchMetadata).toHaveBeenCalledWith(undefined, expect.objectContaining(goproConditions));
+    });
+
+    it('should reject a negative GoPro minimum', async () => {
+      const { status, body } = await request(ctx.getHttpServer())
+        .post('/search/metadata')
+        .send({ goproMinAirtime: -0.5 });
+      expect(status).toBe(400);
+      expect(body).toEqual(
+        errorDto.validationError([{ path: ['goproMinAirtime'], message: 'Too small: expected number to be >=0' }]),
+      );
+    });
+
+    it('should reject a GoPro condition combined with a filter', async () => {
+      const { status, body } = await request(ctx.getHttpServer())
+        .post('/search/metadata')
+        .send({ filter: {}, goproHasHilight: true });
+      expect(status).toBe(400);
+      expect(body).toEqual(
+        errorDto.validationError([
+          { path: ['goproHasHilight'], message: 'GoPro field goproHasHilight cannot be combined with filter' },
+        ]),
+      );
+    });
+
     it('should reject an unknown key in the filter', async () => {
       const { status, body } = await request(ctx.getHttpServer())
         .post('/search/metadata')

@@ -2,6 +2,7 @@ import { Stats } from 'node:fs';
 import { AssetType, ImmichWorker } from 'src/enum.js';
 import { MetadataService } from 'src/services/metadata.service.js';
 import { GoproGpsPoint, GoproRaw } from 'src/utils/gopro/reader.js';
+import { getGoproSearchColumns } from 'src/utils/gopro/search.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
 import { videoInfoStub } from 'test/fixtures/media.stub.js';
 import { getForMetadataExtraction } from 'test/mappers.js';
@@ -98,6 +99,7 @@ describe(`${MetadataService.name} (GoPro)`, () => {
 
     const row = mocks.gopro.upsert.mock.calls[0][0];
     expect(row).toMatchObject({ assetId: asset.id, hilightCount: 2, maxSpeed: 5 });
+    expect(row).toMatchObject(getGoproSearchColumns(row.data));
     expect(row.distance).toBeGreaterThan(95);
     expect(row.distance).toBeLessThanOrEqual(100);
     expect(row.descent).toBeGreaterThan(38);
@@ -147,6 +149,10 @@ describe(`${MetadataService.name} (GoPro)`, () => {
 
     expect(mocks.gopro.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ assetId: asset.id, hilightCount: 2, distance: null, descent: null, maxSpeed: null }),
+    );
+    // and without sensors or audio, the event columns say there is nothing
+    expect(mocks.gopro.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ crashCount: 0, airtimeLongest: 0, impactMax: 0, audioPeak: null }),
     );
   });
 

@@ -12,6 +12,7 @@ import {
   SearchOrderField,
   SearchOrderFieldSchema,
 } from 'src/enum.js';
+import { GOPRO_SEARCH_FIELDS } from 'src/utils/gopro/search.js';
 import { isoDatetimeToDate, nonEmptyPartial, stringToBool } from 'src/validation.js';
 
 const ADDED_V3_2 = new HistoryBuilder().added('v3.2.0').getExtensions();
@@ -22,7 +23,34 @@ const DEPRECATED_FLAT_FIELD = {
   deprecated: true,
 };
 
+const GOPRO_FIELD = new HistoryBuilder().added('v3.4.2').alpha('v3.4.2').getExtensions();
+const goproMinimum = (description: string) =>
+  z
+    .number()
+    .min(0)
+    .optional()
+    .describe(description)
+    .meta({ ...GOPRO_FIELD, format: 'double' });
+
+// Each GoPro condition also limits the results to GoPro videos. They cannot be combined with `filter`.
+const goproSearchShape = {
+  goproHasHilight: z.boolean().optional().describe('Filter GoPro videos by having HiLights').meta(GOPRO_FIELD),
+  goproHasTrack: z.boolean().optional().describe('Filter GoPro videos by having a GPS track').meta(GOPRO_FIELD),
+  goproMinSpeed: goproMinimum('Minimum top speed of a GoPro video, in m/s'),
+  goproMinDistance: goproMinimum('Minimum distance of a GoPro video, in metres'),
+  goproMinDescent: goproMinimum('Minimum descent of a GoPro video, in metres'),
+  goproHasCrash: z.boolean().optional().describe('Filter GoPro videos by having a possible crash').meta(GOPRO_FIELD),
+  goproMinAirtime: goproMinimum('Minimum longest airtime of a GoPro video, in seconds'),
+  goproMinImpact: goproMinimum('Minimum biggest impact of a GoPro video, in g'),
+  goproIsLoud: z
+    .boolean()
+    .optional()
+    .describe('Filter GoPro videos by being loud (audio peak of -2 dBFS or more)')
+    .meta(GOPRO_FIELD),
+} satisfies Record<(typeof GOPRO_SEARCH_FIELDS)[number], z.ZodType>;
+
 const BaseSearchSchema = z.object({
+  ...goproSearchShape,
   libraryId: z.uuidv4().nullish().describe('Library ID to filter by').meta(DEPRECATED_FLAT_FIELD),
   type: AssetTypeSchema.optional().meta(DEPRECATED_FLAT_FIELD),
   isEncoded: z.boolean().optional().describe('Filter by encoded status').meta(DEPRECATED_FLAT_FIELD),
@@ -348,6 +376,16 @@ const withShapeExclusivity = <T extends z.ZodObject<z.ZodRawShape>>(schema: T) =
         path: [field],
         message: `Deprecated field ${field} cannot be combined with ${newShapeFields.join('/')}`,
       });
+    }
+
+    for (const field of GOPRO_SEARCH_FIELDS) {
+      if (values[field] !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [field],
+          message: `GoPro field ${field} cannot be combined with ${newShapeFields.join('/')}`,
+        });
+      }
     }
   });
 };

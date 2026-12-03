@@ -12205,6 +12205,196 @@
             }
           },
           {
+            "name": "goproHasCrash",
+            "required": false,
+            "in": "query",
+            "description": "Filter GoPro videos by having a possible crash",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "goproHasHilight",
+            "required": false,
+            "in": "query",
+            "description": "Filter GoPro videos by having HiLights",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "goproHasTrack",
+            "required": false,
+            "in": "query",
+            "description": "Filter GoPro videos by having a GPS track",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "goproIsLoud",
+            "required": false,
+            "in": "query",
+            "description": "Filter GoPro videos by being loud (audio peak of -2 dBFS or more)",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "goproMinAirtime",
+            "required": false,
+            "in": "query",
+            "description": "Minimum longest airtime of a GoPro video, in seconds",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha",
+            "schema": {
+              "minimum": 0,
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "name": "goproMinDescent",
+            "required": false,
+            "in": "query",
+            "description": "Minimum descent of a GoPro video, in metres",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha",
+            "schema": {
+              "minimum": 0,
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "name": "goproMinDistance",
+            "required": false,
+            "in": "query",
+            "description": "Minimum distance of a GoPro video, in metres",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha",
+            "schema": {
+              "minimum": 0,
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "name": "goproMinImpact",
+            "required": false,
+            "in": "query",
+            "description": "Minimum biggest impact of a GoPro video, in g",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha",
+            "schema": {
+              "minimum": 0,
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "name": "goproMinSpeed",
+            "required": false,
+            "in": "query",
+            "description": "Minimum top speed of a GoPro video, in m/s",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha",
+            "schema": {
+              "minimum": 0,
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
             "name": "isEncoded",
             "required": false,
             "in": "query",
@@ -25076,6 +25266,151 @@
               }
             ]
           },
+          "goproHasCrash": {
+            "description": "Filter GoPro videos by having a possible crash",
+            "type": "boolean",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproHasHilight": {
+            "description": "Filter GoPro videos by having HiLights",
+            "type": "boolean",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproHasTrack": {
+            "description": "Filter GoPro videos by having a GPS track",
+            "type": "boolean",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproIsLoud": {
+            "description": "Filter GoPro videos by being loud (audio peak of -2 dBFS or more)",
+            "type": "boolean",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinAirtime": {
+            "description": "Minimum longest airtime of a GoPro video, in seconds",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinDescent": {
+            "description": "Minimum descent of a GoPro video, in metres",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinDistance": {
+            "description": "Minimum distance of a GoPro video, in metres",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinImpact": {
+            "description": "Minimum biggest impact of a GoPro video, in g",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinSpeed": {
+            "description": "Minimum top speed of a GoPro video, in m/s",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
           "id": {
             "deprecated": true,
             "description": "Filter by asset ID",
@@ -27989,6 +28324,151 @@
               }
             ]
           },
+          "goproHasCrash": {
+            "description": "Filter GoPro videos by having a possible crash",
+            "type": "boolean",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproHasHilight": {
+            "description": "Filter GoPro videos by having HiLights",
+            "type": "boolean",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproHasTrack": {
+            "description": "Filter GoPro videos by having a GPS track",
+            "type": "boolean",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproIsLoud": {
+            "description": "Filter GoPro videos by being loud (audio peak of -2 dBFS or more)",
+            "type": "boolean",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinAirtime": {
+            "description": "Minimum longest airtime of a GoPro video, in seconds",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinDescent": {
+            "description": "Minimum descent of a GoPro video, in metres",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinDistance": {
+            "description": "Minimum distance of a GoPro video, in metres",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinImpact": {
+            "description": "Minimum biggest impact of a GoPro video, in g",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinSpeed": {
+            "description": "Minimum top speed of a GoPro video, in m/s",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
           "isEncoded": {
             "deprecated": true,
             "description": "Filter by encoded status",
@@ -30229,6 +30709,151 @@
               }
             ]
           },
+          "goproHasCrash": {
+            "description": "Filter GoPro videos by having a possible crash",
+            "type": "boolean",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproHasHilight": {
+            "description": "Filter GoPro videos by having HiLights",
+            "type": "boolean",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproHasTrack": {
+            "description": "Filter GoPro videos by having a GPS track",
+            "type": "boolean",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproIsLoud": {
+            "description": "Filter GoPro videos by being loud (audio peak of -2 dBFS or more)",
+            "type": "boolean",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinAirtime": {
+            "description": "Minimum longest airtime of a GoPro video, in seconds",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinDescent": {
+            "description": "Minimum descent of a GoPro video, in metres",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinDistance": {
+            "description": "Minimum distance of a GoPro video, in metres",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinImpact": {
+            "description": "Minimum biggest impact of a GoPro video, in g",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinSpeed": {
+            "description": "Minimum top speed of a GoPro video, in m/s",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
           "isEncoded": {
             "deprecated": true,
             "description": "Filter by encoded status",
@@ -30996,6 +31621,151 @@
                 "state": "Added"
               }
             ]
+          },
+          "goproHasCrash": {
+            "description": "Filter GoPro videos by having a possible crash",
+            "type": "boolean",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproHasHilight": {
+            "description": "Filter GoPro videos by having HiLights",
+            "type": "boolean",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproHasTrack": {
+            "description": "Filter GoPro videos by having a GPS track",
+            "type": "boolean",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproIsLoud": {
+            "description": "Filter GoPro videos by being loud (audio peak of -2 dBFS or more)",
+            "type": "boolean",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinAirtime": {
+            "description": "Minimum longest airtime of a GoPro video, in seconds",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinDescent": {
+            "description": "Minimum descent of a GoPro video, in metres",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinDistance": {
+            "description": "Minimum distance of a GoPro video, in metres",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinImpact": {
+            "description": "Minimum biggest impact of a GoPro video, in g",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "goproMinSpeed": {
+            "description": "Minimum top speed of a GoPro video, in m/s",
+            "format": "double",
+            "minimum": 0,
+            "type": "number",
+            "x-immich-history": [
+              {
+                "version": "v3.4.2",
+                "state": "Added"
+              },
+              {
+                "version": "v3.4.2",
+                "state": "Alpha"
+              }
+            ],
+            "x-immich-state": "Alpha"
           },
           "isEncoded": {
             "deprecated": true,

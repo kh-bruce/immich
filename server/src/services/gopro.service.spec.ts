@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { GoproService } from 'src/services/gopro.service.js';
 import { GoproData, deriveGopro } from 'src/utils/gopro/derive.js';
+import { getGoproSearchColumns } from 'src/utils/gopro/search.js';
 import { getTrailData } from 'src/utils/gopro/trail-data.js';
 import { authStub } from 'test/fixtures/auth.stub.js';
 import { factory } from 'test/small.factory.js';
@@ -23,10 +24,7 @@ const data = deriveGopro({
 
 const makeRow = (assetId: string, gopro: GoproData) => ({
   assetId,
-  hilightCount: 0,
-  distance: null,
-  descent: null,
-  maxSpeed: null,
+  ...getGoproSearchColumns(gopro),
   data: gopro,
   updatedAt: new Date(),
 });
@@ -67,15 +65,7 @@ describe(GoproService.name, () => {
     it('should return the stored GoPro data', async () => {
       const assetId = factory.uuid();
       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([assetId]));
-      mocks.gopro.getByAssetId.mockResolvedValue({
-        assetId,
-        hilightCount: 1,
-        distance: null,
-        descent: null,
-        maxSpeed: null,
-        data,
-        updatedAt: new Date(),
-      });
+      mocks.gopro.getByAssetId.mockResolvedValue(makeRow(assetId, data));
 
       await expect(sut.getForAsset(authStub.admin, assetId)).resolves.toEqual({ gopro: data });
 

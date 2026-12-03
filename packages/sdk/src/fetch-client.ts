@@ -2692,6 +2692,24 @@ export type MetadataSearchDto = {
     /** Filter by encoded video file path */
     encodedVideoPath?: string;
     filter?: SearchFilter;
+    /** Filter GoPro videos by having a possible crash */
+    goproHasCrash?: boolean;
+    /** Filter GoPro videos by having HiLights */
+    goproHasHilight?: boolean;
+    /** Filter GoPro videos by having a GPS track */
+    goproHasTrack?: boolean;
+    /** Filter GoPro videos by being loud (audio peak of -2 dBFS or more) */
+    goproIsLoud?: boolean;
+    /** Minimum longest airtime of a GoPro video, in seconds */
+    goproMinAirtime?: number;
+    /** Minimum descent of a GoPro video, in metres */
+    goproMinDescent?: number;
+    /** Minimum distance of a GoPro video, in metres */
+    goproMinDistance?: number;
+    /** Minimum biggest impact of a GoPro video, in g */
+    goproMinImpact?: number;
+    /** Minimum top speed of a GoPro video, in m/s */
+    goproMinSpeed?: number;
     /** Filter by asset ID */
     id?: string;
     /** Filter by encoded status */
@@ -2819,6 +2837,24 @@ export type RandomSearchDto = {
     /** Filter by creation date (before) */
     createdBefore?: string;
     filter?: SearchFilter;
+    /** Filter GoPro videos by having a possible crash */
+    goproHasCrash?: boolean;
+    /** Filter GoPro videos by having HiLights */
+    goproHasHilight?: boolean;
+    /** Filter GoPro videos by having a GPS track */
+    goproHasTrack?: boolean;
+    /** Filter GoPro videos by being loud (audio peak of -2 dBFS or more) */
+    goproIsLoud?: boolean;
+    /** Minimum longest airtime of a GoPro video, in seconds */
+    goproMinAirtime?: number;
+    /** Minimum descent of a GoPro video, in metres */
+    goproMinDescent?: number;
+    /** Minimum distance of a GoPro video, in metres */
+    goproMinDistance?: number;
+    /** Minimum biggest impact of a GoPro video, in g */
+    goproMinImpact?: number;
+    /** Minimum top speed of a GoPro video, in m/s */
+    goproMinSpeed?: number;
     /** Filter by encoded status */
     isEncoded?: boolean;
     /** Filter by favorite status */
@@ -2884,6 +2920,24 @@ export type SmartSearchDto = {
     /** Filter by creation date (before) */
     createdBefore?: string;
     filter?: SearchFilter;
+    /** Filter GoPro videos by having a possible crash */
+    goproHasCrash?: boolean;
+    /** Filter GoPro videos by having HiLights */
+    goproHasHilight?: boolean;
+    /** Filter GoPro videos by having a GPS track */
+    goproHasTrack?: boolean;
+    /** Filter GoPro videos by being loud (audio peak of -2 dBFS or more) */
+    goproIsLoud?: boolean;
+    /** Minimum longest airtime of a GoPro video, in seconds */
+    goproMinAirtime?: number;
+    /** Minimum descent of a GoPro video, in metres */
+    goproMinDescent?: number;
+    /** Minimum distance of a GoPro video, in metres */
+    goproMinDistance?: number;
+    /** Minimum biggest impact of a GoPro video, in g */
+    goproMinImpact?: number;
+    /** Minimum top speed of a GoPro video, in m/s */
+    goproMinSpeed?: number;
     /** Filter by encoded status */
     isEncoded?: boolean;
     /** Filter by favorite status */
@@ -2955,6 +3009,24 @@ export type StatisticsSearchDto = {
     /** Filter by description text */
     description?: string;
     filter?: SearchFilter;
+    /** Filter GoPro videos by having a possible crash */
+    goproHasCrash?: boolean;
+    /** Filter GoPro videos by having HiLights */
+    goproHasHilight?: boolean;
+    /** Filter GoPro videos by having a GPS track */
+    goproHasTrack?: boolean;
+    /** Filter GoPro videos by being loud (audio peak of -2 dBFS or more) */
+    goproIsLoud?: boolean;
+    /** Minimum longest airtime of a GoPro video, in seconds */
+    goproMinAirtime?: number;
+    /** Minimum descent of a GoPro video, in metres */
+    goproMinDescent?: number;
+    /** Minimum distance of a GoPro video, in metres */
+    goproMinDistance?: number;
+    /** Minimum biggest impact of a GoPro video, in g */
+    goproMinImpact?: number;
+    /** Minimum top speed of a GoPro video, in m/s */
+    goproMinSpeed?: number;
     /** Filter by encoded status */
     isEncoded?: boolean;
     /** Filter by favorite status */
@@ -6958,12 +7030,21 @@ export function getExploreData(opts?: Oazapfts.RequestOpts) {
 /**
  * Search large assets
  */
-export function searchLargeAssets({ albumIds, city, country, createdAfter, createdBefore, isEncoded, isFavorite, isMotion, isNotInAlbum, isOffline, lensModel, libraryId, make, minFileSize, model, ocr, personIds, rating, size, state, tagIds, takenAfter, takenBefore, trashedAfter, trashedBefore, $type, updatedAfter, updatedBefore, visibility, withDeleted, withExif }: {
+export function searchLargeAssets({ albumIds, city, country, createdAfter, createdBefore, goproHasCrash, goproHasHilight, goproHasTrack, goproIsLoud, goproMinAirtime, goproMinDescent, goproMinDistance, goproMinImpact, goproMinSpeed, isEncoded, isFavorite, isMotion, isNotInAlbum, isOffline, lensModel, libraryId, make, minFileSize, model, ocr, personIds, rating, size, state, tagIds, takenAfter, takenBefore, trashedAfter, trashedBefore, $type, updatedAfter, updatedBefore, visibility, withDeleted, withExif }: {
     albumIds?: string[];
     city?: string | null;
     country?: string | null;
     createdAfter?: string;
     createdBefore?: string;
+    goproHasCrash?: boolean;
+    goproHasHilight?: boolean;
+    goproHasTrack?: boolean;
+    goproIsLoud?: boolean;
+    goproMinAirtime?: number;
+    goproMinDescent?: number;
+    goproMinDistance?: number;
+    goproMinImpact?: number;
+    goproMinSpeed?: number;
     isEncoded?: boolean;
     isFavorite?: boolean;
     isMotion?: boolean;
@@ -7000,6 +7081,15 @@ export function searchLargeAssets({ albumIds, city, country, createdAfter, creat
         country,
         createdAfter,
         createdBefore,
+        goproHasCrash,
+        goproHasHilight,
+        goproHasTrack,
+        goproIsLoud,
+        goproMinAirtime,
+        goproMinDescent,
+        goproMinDistance,
+        goproMinImpact,
+        goproMinSpeed,
         isEncoded,
         isFavorite,
         isMotion,

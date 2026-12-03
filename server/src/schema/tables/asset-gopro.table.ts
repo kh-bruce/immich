@@ -8,7 +8,7 @@ export class AssetGoproTable {
   @ForeignKeyColumn(() => AssetTable, { onDelete: 'CASCADE', onUpdate: 'CASCADE', primary: true })
   assetId!: string;
 
-  // The four columns below repeat values from `data`, so that a search can filter on them.
+  // The columns from here to `data` repeat values from `data`, so that a search can filter on them.
 
   @Column({ type: 'integer', default: 0 })
   hilightCount!: Generated<number>;
@@ -24,6 +24,21 @@ export class AssetGoproTable {
   // m/s
   @Column({ type: 'real', nullable: true })
   maxSpeed!: number | null;
+
+  @Column({ type: 'integer', default: 0 })
+  crashCount!: Generated<number>;
+
+  // seconds, the longest airtime; 0 without any
+  @Column({ type: 'real', default: 0 })
+  airtimeLongest!: Generated<number>;
+
+  // g, the biggest impact; 0 without any
+  @Column({ type: 'real', default: 0 })
+  impactMax!: Generated<number>;
+
+  // dBFS, the loudest moment; null without audio level readings
+  @Column({ type: 'real', nullable: true })
+  audioPeak!: number | null;
 
   @Column({ type: 'jsonb' })
   data!: GoproData;

@@ -217,6 +217,24 @@ describe(SearchService.name, () => {
     });
   });
 
+  describe('GoPro conditions', () => {
+    it('should pass them to the search and the count', async () => {
+      const auth = AuthFactory.create();
+      const gopro = { goproHasHilight: true, goproMinAirtime: 0.5, goproIsLoud: true };
+
+      mocks.search.searchMetadata.mockResolvedValue({ hasNextPage: false, items: [] });
+      await sut.searchMetadata(auth, { size: 250, ...gopro });
+      expect(mocks.search.searchMetadata).toHaveBeenCalledWith(
+        { page: 1, size: 250 },
+        expect.objectContaining({ ...gopro, viewingUserId: auth.user.id }),
+      );
+
+      mocks.search.searchStatistics.mockResolvedValue({ total: 3 });
+      await expect(sut.searchStatistics(auth, gopro)).resolves.toEqual({ total: 3 });
+      expect(mocks.search.searchStatistics).toHaveBeenCalledWith(expect.objectContaining(gopro));
+    });
+  });
+
   describe('new shape routing', () => {
     it('should route a filter request to the V3 search and a flat request to the legacy search', async () => {
       const auth = AuthFactory.create();
