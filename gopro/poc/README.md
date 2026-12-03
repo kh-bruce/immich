@@ -18,6 +18,8 @@ Python prototypes written while scoping the features in `../SPEC.md`. They are r
 
 `data/` holds sample outputs for GX012161 and GX012020 plus scan and match logs.
 
-`data/whistler_all.json` is the OSM trail snapshot (54 MB). It is git-ignored, so it exists only on this machine.
+`data/whistler_all.json` holds the GPS tracks of the 209 Whistler videos (54 MB), written by `scan_all.py`. It is git-ignored, so it exists only on this machine.
+
+The OSM trail data these scripts were run with (downloaded 2026-12-02) was never added to the repo. The server uses its own frozen snapshot from 2025-09-01: see `../PART3.md` and `../tools/build_trail_snapshot.py`.
 
 `notes/` holds the design briefs used for the mockups: the sensor-section brief and the Immich theme tokens.
