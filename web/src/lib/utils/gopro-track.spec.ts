@@ -1,5 +1,6 @@
 import {
   getElevationPaths,
+  getLabelAlign,
   getPlayedLine,
   getTrackBounds,
   getTrackFraction,
@@ -63,5 +64,22 @@ describe('gopro track utils', () => {
     expect(getElevationPaths(track, 100, 30, 10)?.line).toBe('M0,10L50,15L100,20');
     expect(getElevationPaths({ ...track, altitude: [700, 700, 700] }, 100, 10)?.line).toBe('M0,5L50,5L100,5');
     expect(getElevationPaths({ ...track, t: [0], altitude: [700] }, 100, 10)).toBeUndefined();
+  });
+
+  it('lets the position label grow away from the nearer side of the track', () => {
+    const bounds = getTrackBounds(track);
+    expect(getLabelAlign(bounds, [-122.9502, 50.1])).toBe('start');
+    expect(getLabelAlign(bounds, [-122.9501, 50.1])).toBe('center');
+    expect(getLabelAlign(bounds, [-122.95, 50.1])).toBe('end');
+    // a track that goes straight north or south
+    expect(
+      getLabelAlign(
+        [
+          [-122.95, 50.1],
+          [-122.95, 50.2],
+        ],
+        [-122.95, 50.15],
+      ),
+    ).toBe('center');
   });
 });

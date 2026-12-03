@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goproManager } from '#lib/managers/gopro-manager.svelte.ts';
+  import { getTrailLabelAt } from '#lib/utils/gopro-trails.ts';
   import { HILIGHT_COLOR, formatClock, getSpeedAt } from '#lib/utils/gopro.ts';
   import type { GoproDataDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
@@ -22,11 +23,11 @@
     data.hilights.map(({ time }) => {
       const seconds = time / 1000;
       const speed = getSpeedAt(data, seconds);
-      return {
-        seconds,
-        clock: formatClock(seconds),
-        speed: speed === undefined ? undefined : `${Math.round(speed)} km/h`,
-      };
+      const detail = [
+        getTrailLabelAt($t, data.trails, seconds),
+        speed === undefined ? undefined : `${Math.round(speed)} km/h`,
+      ].filter(Boolean);
+      return { seconds, clock: formatClock(seconds), detail: detail.join(' · ') };
     }),
   );
 </script>
@@ -49,8 +50,8 @@
         >
           <Icon icon={mdiBookmark} size="20" color={HILIGHT_COLOR} class="ms-1 shrink-0" />
           <span class="w-12 shrink-0 font-medium tabular-nums">{row.clock}</span>
-          {#if row.speed}
-            <span class="min-w-0 flex-1 truncate text-sm text-muted tabular-nums">{row.speed}</span>
+          {#if row.detail}
+            <span class="min-w-0 flex-1 text-sm wrap-break-word text-muted tabular-nums">{row.detail}</span>
           {/if}
         </button>
       </li>

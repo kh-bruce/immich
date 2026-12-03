@@ -136,7 +136,7 @@ export const formatIn = ($t: MessageFormatter, seconds: number) =>
 export const formatAgo = ($t: MessageFormatter, seconds: number) =>
   seconds < 1 ? $t('gopro_sensor_just_now') : $t('gopro_sensor_ago', { values: { duration: formatWait($t, seconds) } });
 
-/** The detail of an event, as under its tile: "騰空 0.66 秒", "力道 5.0 G", "音量 −3 dB", "疑似摔車". */
+/** The detail of an event, as under its tile: "在空中 0.66 秒", "力道 5.0 G", "音量 −3 dB", "摔車了". */
 export const getEventDetail = ($t: MessageFormatter, event: GoproEvent) => {
   switch (event.kind) {
     case 'airtime': {
@@ -161,7 +161,7 @@ const KIND_NAMES = {
   crash: 'gopro_sensor_kind_crash',
 } as const;
 
-/** One line for the previous and next rows: "騰空 · 第 2 次 · 0.69 秒", "疑似摔車 · 第 1 次". */
+/** One line for the previous and next rows: "跳起來 · 第 2 次 · 0.69 秒", "摔車了 · 第 1 次". */
 export const getEventLine = ($t: MessageFormatter, event: GoproEvent) => {
   const parts = [$t(KIND_NAMES[event.kind]), $t('gopro_sensor_nth', { values: { index: event.index } })];
   switch (event.kind) {
@@ -184,7 +184,7 @@ export const getEventLine = ($t: MessageFormatter, event: GoproEvent) => {
   return parts.join(' · ');
 };
 
-/** The name of a numbered button: "騰空 · 第 2 次，0:49（點一下跳過去）". */
+/** The name of a numbered button: "跳起來 · 第 2 次，0:49（點一下跳過去）". */
 export const getEventButtonLabel = ($t: MessageFormatter, event: GoproEvent) =>
   $t('gopro_sensor_jump_event', { values: { event: getEventLine($t, event), time: formatClock(event.t) } });
 

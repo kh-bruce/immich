@@ -25,6 +25,7 @@ describe('GoproTrackSection', () => {
       assetId: ASSET_ID,
       track: track as GoproTrackDto,
       gps: gps as GoproGpsSummaryDto,
+      trails: null,
     });
   };
 

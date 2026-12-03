@@ -12,10 +12,20 @@
   import { goproManager } from '#lib/managers/gopro-manager.svelte.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
+  import { getAssetGoproTrailsQuery } from '#lib/queries/gopro.query.ts';
   import { mapSettings } from '#lib/stores/preferences.store.ts';
-  import { getPlayedLine, getTrackBounds, getTrackLine, getTrackPoint, type LngLat } from '#lib/utils/gopro-track.ts';
-  import type { GoproTrackDto } from '@immich/sdk';
+  import {
+    getLabelAlign,
+    getPlayedLine,
+    getTrackBounds,
+    getTrackLine,
+    getTrackPoint,
+    type LngLat,
+  } from '#lib/utils/gopro-track.ts';
+  import { MAP_STYLE_ORDER, getTrailFeatures, getTrailLabelAt, getTrailPaint } from '#lib/utils/gopro-trails.ts';
+  import type { GoproTrackDto, GoproTrailSegmentDto } from '@immich/sdk';
   import { Theme, themeManager } from '@immich/ui';
+  import { createQuery } from '@tanstack/svelte-query';
   import type { FeatureCollection, LineString } from 'geojson';
   import { t } from 'svelte-i18n';
   import {
@@ -28,17 +38,22 @@
     ScaleControl,
   } from 'svelte-maplibre';
 
-  // The GPS track of a GoPro video (gopro/SPEC.md, sections 2 and 3): the line, its start and end, and the
-  // current playback position, which follows the video. Trail colours and names come with part 3.
+  // The GPS track of a GoPro video (gopro/SPEC.md, sections 2 to 4): the line, its start and end, the current
+  // playback position with the trail it is on, which follows the video, and the trails around it coloured by
+  // difficulty.
 
   interface Props {
     assetId: string;
     track: GoproTrackDto;
+    trails: GoproTrailSegmentDto[] | null;
   }
 
-  let { assetId, track }: Props = $props();
+  let { assetId, track, trails }: Props = $props();
 
   const query = createPreloadedQuery(getPublicConfigQuery);
+  // Only asked for when the server matched the track to trails; otherwise there is nothing to draw.
+  const trailsQuery = createQuery(() => ({ ...getAssetGoproTrailsQuery(assetId), enabled: !!trails }));
+  const trailFeatures = $derived(trails && trailsQuery.data ? getTrailFeatures(trailsQuery.data) : undefined);
 
   // Follows the map style like Immich's own map: dark only when the user allows dark maps.
   const isDark = $derived($mapSettings.allowDarkMode && themeManager.value === Theme.Dark);
@@ -55,6 +70,12 @@
   const time = $derived(goproManager.getTime(assetId) ?? 0);
   const current = $derived(getTrackPoint(track, time));
   const played = $derived(getPlayedLine(line, track, time));
+  const trailPaint = $derived(getTrailPaint(isDark));
+  const currentLabel = $derived(
+    current ? [getTrailLabelAt($t, trails, time), `${Math.round(current.speed)} km/h`].filter(Boolean).join(' · ') : '',
+  );
+  const ALIGN = { start: 'left-0', center: 'left-1/2 -translate-x-1/2', end: 'right-0' };
+  const currentAlign = $derived(current ? ALIGN[getLabelAlign(bounds, current.lngLat)] : ALIGN.center);
 
   const toFeatures = (coordinates: LngLat[]): FeatureCollection<LineString> => ({
     type: 'FeatureCollection',
@@ -92,6 +113,23 @@
       <ScaleControl position="bottom-right" />
       <AttributionControl compact={false} />
 
+      {#if trailFeatures}
+        <GeoJSON data={trailFeatures}>
+          {#each MAP_STYLE_ORDER as style (style)}
+            {const paint = $derived(trailPaint[style])}
+            <LineLayer
+              filter={['==', ['get', 'style'], style]}
+              layout={round}
+              paint={{
+                'line-color': paint.color,
+                'line-width': paint.width,
+                'line-opacity': paint.opacity,
+                ...(paint.dash && { 'line-dasharray': paint.dash }),
+              }}
+            />
+          {/each}
+        </GeoJSON>
+      {/if}
       <GeoJSON data={toFeatures(line)}>
         <LineLayer layout={round} paint={{ 'line-color': colors.casing, 'line-width': 8 }} />
         <LineLayer layout={round} paint={{ 'line-color': colors.track, 'line-width': 4 }} />
@@ -122,10 +160,10 @@
         <Marker lngLat={current.lngLat} interactive={false} zIndex={2}>
           <span class="relative block size-4.5 rounded-full border-4 border-primary bg-white shadow-md">
             <span
-              class="absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 {label} border-light-300 bg-light-100/95 px-2 py-px text-dark tabular-nums"
+              class="absolute bottom-full mb-1.5 {currentAlign} {label} border-light-300 bg-light-100/95 px-2 py-px text-dark tabular-nums"
               data-gopro-track-speed
             >
-              {Math.round(current.speed)} km/h
+              {currentLabel}
             </span>
           </span>
         </Marker>

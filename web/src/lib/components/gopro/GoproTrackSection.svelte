@@ -1,20 +1,24 @@
 <script lang="ts">
   import GoproElevationProfile from '#lib/components/gopro/GoproElevationProfile.svelte';
   import GoproLazyTrackMap from '#lib/components/gopro/GoproLazyTrackMap.svelte';
+  import GoproTrailLegend from '#lib/components/gopro/GoproTrailLegend.svelte';
+  import GoproTrailList from '#lib/components/gopro/GoproTrailList.svelte';
   import { formatDescent, formatDistance, toKmh } from '#lib/utils/gopro.ts';
-  import type { GoproGpsSummaryDto, GoproTrackDto } from '@immich/sdk';
+  import type { GoproGpsSummaryDto, GoproTrackDto, GoproTrailSegmentDto } from '@immich/sdk';
   import { t } from 'svelte-i18n';
 
-  // The body of the track section in Action mode (gopro/SPEC.md, section 3). The trail list and the
-  // difficulty colours come with part 3 (trail matching).
+  // The body of the track section in Action mode (gopro/SPEC.md, sections 3 and 4): numbers, the map with its
+  // legend, the elevation profile and the trails the video went along.
 
   interface Props {
     assetId: string;
     track: GoproTrackDto;
     gps: GoproGpsSummaryDto;
+    // null without trails: outside the trail data, or the GPS too far from any way
+    trails: GoproTrailSegmentDto[] | null;
   }
 
-  let { assetId, track, gps }: Props = $props();
+  let { assetId, track, gps, trails }: Props = $props();
 
   const stats = $derived([
     { label: $t('gopro_track_distance'), value: formatDistance(gps.distance) },
@@ -33,6 +37,12 @@
     </div>
   {/each}
 </dl>
-<GoproLazyTrackMap {assetId} {track} />
+<GoproLazyTrackMap {assetId} {track} {trails} />
+{#if trails && trails.length > 0}
+  <GoproTrailLegend {assetId} />
+{/if}
 <GoproElevationProfile {assetId} {track} {gps} />
+{#if trails && trails.length > 0}
+  <GoproTrailList {assetId} segments={trails} />
+{/if}
 <div class="pb-3"></div>

@@ -45,7 +45,7 @@
 
 {#if data.track && data.gps}
   <GoproSection key="track" icon={mdiMapMarkerPath} title={$t('gopro_section_track')} summary={getTrackSummary(data)}>
-    <GoproTrackSection assetId={asset.id} track={data.track} gps={data.gps} />
+    <GoproTrackSection assetId={asset.id} track={data.track} gps={data.gps} trails={data.trails} />
   </GoproSection>
 {:else}
   <GoproSection

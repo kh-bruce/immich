@@ -33,7 +33,7 @@
       <Text size="small" color="muted">{$t('gopro_track_title')}</Text>
       <Text size="small" color="muted" class="tabular-nums">{getTrackSummary(data)}</Text>
     </div>
-    <GoproLazyTrackMap assetId={asset.id} track={data.track} />
+    <GoproLazyTrackMap assetId={asset.id} track={data.track} trails={data.trails} />
     <div class="px-4 pt-4">
       <Button
         fullWidth

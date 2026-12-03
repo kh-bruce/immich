@@ -29,6 +29,18 @@ export const getTrackBounds = (track: GoproTrackDto): [LngLat, LngLat] => {
   ];
 };
 
+/**
+Which way the label of the current position grows, so a long trail name stays on the map: in the left third of
+the track it starts at the marker, in the right third it ends there.
+*/
+export const getLabelAlign = ([[west], [east]]: [LngLat, LngLat], [longitude]: LngLat) => {
+  const fraction = east > west ? (longitude - west) / (east - west) : 0.5;
+  if (fraction < 1 / 3) {
+    return 'start';
+  }
+  return fraction > 2 / 3 ? 'end' : 'center';
+};
+
 /** Where the camera was at a moment of the video, with its speed in km/h and its altitude in metres. */
 export const getTrackPoint = (track: GoproTrackDto, time: number) => {
   const longitude = valueAt(track.t, track.longitude, time);
