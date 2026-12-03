@@ -2,8 +2,9 @@
   import VideoRemoteViewer from '#lib/components/asset-viewer/VideoRemoteViewer.svelte';
   import FaceEditor from '#lib/components/asset-viewer/face-editor/FaceEditor.svelte';
   import GoproHilightMarkers from '#lib/components/gopro/GoproHilightMarkers.svelte';
-  import GoproTrailBarMenuItem from '#lib/components/gopro/GoproTrailBarMenuItem.svelte';
+  import GoproPlayerMenuItems from '#lib/components/gopro/GoproPlayerMenuItems.svelte';
   import GoproTrailTimeRange from '#lib/components/gopro/GoproTrailTimeRange.svelte';
+  import GoproVideoTiles from '#lib/components/gopro/GoproVideoTiles.svelte';
   import { assetViewerFadeDuration } from '#lib/constants.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -107,12 +108,17 @@
   // GoPro: let the info panel follow and move the playback position.
   $effect(() => (videoPlayer ? goproManager.attachPlayer(videoPlayer, assetId) : undefined));
 
-  // GoPro trail mode, in the main viewer only (gopro/PART3.md, step 4.5): the trails on the progress bar, and
-  // the viewer's buttons and bars fade out while the video plays.
+  // GoPro, in the main viewer only (gopro/PART3.md, steps 4.5 and 4.6): in trail mode the trails are on the
+  // progress bar and the viewer's buttons and bars fade out while the video plays; tiles on the video show the
+  // trail, the speed and the altitude.
   const goproQuery = createQuery(() => getAssetGoproQuery(assetId));
-  const goproData = $derived(extendedControls && goproQuery.data?.trails?.length ? goproQuery.data : undefined);
-  const trailBar = $derived(!!goproData && goproManager.trailBar);
+  const goproData = $derived(extendedControls ? (goproQuery.data ?? undefined) : undefined);
+  const trailBar = $derived(!!goproData?.trails?.length && goproManager.trailBar);
   let controls: HTMLElement | undefined = $state();
+  // media-chrome makes the player itself fullscreen, so the tiles have to be inside it then
+  let player: HTMLElement | undefined = $state();
+  let fullscreenElement: Element | null = $state(null);
+  const playerFullscreen = $derived(!!player && fullscreenElement === player);
   $effect(() => (trailBar && videoPlayer ? goproManager.startImmersive(videoPlayer) : undefined));
   // media-chrome would hide the controls on its own when the pointer leaves the video; trail mode hides them
   // together with the rest of the viewer instead.
@@ -355,6 +361,8 @@
   const onSeeking = (event: Event) => event.currentTarget?.dispatchEvent(new Event('timeupdate'));
 </script>
 
+<svelte:document bind:fullscreenElement />
+
 <svelte:body
   use:shortcuts={[
     {
@@ -395,6 +403,7 @@
     {:else}
       <!-- dir=ltr based on https://github.com/videojs/video.js/issues/949 -->
       <media-controller
+        bind:this={player}
         dir="ltr"
         lang={$lang}
         nohotkeys
@@ -455,6 +464,18 @@
           ></video>
         {/if}
 
+        {#if goproData && playerFullscreen}
+          <!-- media-chrome keeps the tiles when it hides the controls (noautohide); they do not take the pointer -->
+          <div
+            slot="top-chrome"
+            class="pointer-events-none"
+            {@attach (node) => node.setAttribute('noautohide', '')}
+            data-gopro-tiles-fullscreen
+          >
+            <GoproVideoTiles {assetId} data={goproData} fullscreen />
+          </div>
+        {/if}
+
         {#if extendedControls}
           <media-settings-menu
             hidden
@@ -482,7 +503,7 @@
               </media-settings-menu-item>
             {/if}
             {#if goproData}
-              <GoproTrailBarMenuItem />
+              <GoproPlayerMenuItems data={goproData} />
             {/if}
           </media-settings-menu>
         {/if}
@@ -536,6 +557,11 @@
           {/if}
         </div>
       </media-controller>
+
+      <!-- outside the player, so the tiles sit beside a video narrower than the viewer instead of on it -->
+      {#if goproData && !playerFullscreen}
+        <GoproVideoTiles {assetId} data={goproData} />
+      {/if}
 
       {#if isLoading}
         <div class="absolute flex place-content-center place-items-center">

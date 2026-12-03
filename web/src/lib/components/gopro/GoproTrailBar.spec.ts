@@ -1,10 +1,7 @@
-import GoproTrailBarMenuItem from '#lib/components/gopro/GoproTrailBarMenuItem.svelte';
 import GoproTrailTimeRange from '#lib/components/gopro/GoproTrailTimeRange.svelte';
-import { goproManager } from '#lib/managers/gopro-manager.svelte.ts';
 import { goproTrails } from '#test/unit/gopro-data.ts';
-import 'media-chrome/menu/media-settings-menu';
 import { render } from 'vitest-browser-svelte';
-import { page, userEvent } from 'vitest/browser';
+import { page } from 'vitest/browser';
 
 type TimeRange = HTMLElement & { range: HTMLInputElement; updateBar: () => void };
 
@@ -100,35 +97,5 @@ describe('GoproTrailTimeRange', () => {
     await expect.poll(() => document.querySelector('[data-gopro-trail-hover]')).not.toBeNull();
     range.dispatchEvent(new PointerEvent('pointerleave'));
     await expect.poll(() => document.querySelector('[data-gopro-trail-hover]')).toBeNull();
-  });
-});
-
-describe('GoproTrailBarMenuItem', () => {
-  beforeEach(() => goproManager.reset());
-  afterAll(() => goproManager.reset());
-
-  it('turns the trail bar off and on from the settings menu', async () => {
-    const menu = document.createElement('media-settings-menu');
-    document.body.append(menu);
-    await render(GoproTrailBarMenuItem, { target: menu });
-
-    const item = page.getByRole('menuitemcheckbox', { name: 'gopro_trail_bar' });
-    await expect.element(item).toHaveAttribute('aria-checked', 'true');
-
-    await userEvent.click(item);
-    await expect.poll(() => goproManager.trailBar).toBe(false);
-    await expect.element(item).toHaveAttribute('aria-checked', 'false');
-
-    await userEvent.click(item);
-    await expect.poll(() => goproManager.trailBar).toBe(true);
-    menu.remove();
-  });
-
-  it('follows the setting', async () => {
-    await render(GoproTrailBarMenuItem);
-    const item = page.getByRole('menuitemcheckbox', { name: 'gopro_trail_bar' });
-
-    goproManager.trailBar = false;
-    await expect.element(item).toHaveAttribute('aria-checked', 'false');
   });
 });

@@ -95,6 +95,18 @@ describe('goproManager', () => {
     expect(localStorage.getItem('gopro-trail-bar')).toBe('true');
   });
 
+  it('shows every tile on the video until it is turned off, and keeps that in the browser', () => {
+    expect(goproManager.tiles).toEqual({ trail: true, speed: true, altitude: true });
+
+    goproManager.setTile('speed', false);
+    expect(goproManager.tiles).toEqual({ trail: true, speed: false, altitude: true });
+    expect(JSON.parse(localStorage.getItem('gopro-tiles')!)).toEqual({ trail: true, speed: false, altitude: true });
+
+    goproManager.reset();
+    expect(localStorage.getItem('gopro-tiles')).toBeNull();
+    expect(goproManager.tiles.speed).toBe(true);
+  });
+
   describe('fading the viewer out in trail mode', () => {
     let player: FakePlayer;
     let stop: () => void;
