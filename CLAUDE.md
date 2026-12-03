@@ -4,7 +4,7 @@ This is a fork of Immich v3.4.2 on branch `gopro`, adding GoPro features.
 
 - **Spec:** read `gopro/SPEC.md` first. It describes what the features do, and the user reviews it.
 - **Language:** reply to the user in Traditional Chinese.
-- **Progress:** part 1 (server) is done; `gopro/PART1.md` records its 4 steps, the rules, what was verified and the dev-setup gotchas (restart `gopro_server` after code changes). Part 2 (web) is in progress: `gopro/PART2.md` has its 5 steps, their status and the web dev gotchas (restart `gopro_web` after code changes; web unit tests need `--browser.connectTimeout=500000`). Do one step at a time and stop after it; the user wants to control token usage.
+- **Progress:** part 1 (server) is done; `gopro/PART1.md` records its 4 steps, the rules, what was verified and the dev-setup gotchas (restart `gopro_server` after code changes). Part 2 (web) is done: `gopro/PART2.md` records its 5 steps, the differences from the design, what was verified and the web dev gotchas (restart `gopro_web` after code changes; web unit tests need `--browser.connectTimeout=500000`). Part 3 (search and trail matching, `gopro/SPEC.md` sections 4 and 5) is next and has no plan yet. Do one step at a time and stop after it; the user wants to control token usage.
 - **Commit names:** start with the part and step from `gopro/PART1.md`, e.g. `part1 step1: GoPro parser (HiLight, GPS, sensor streams)`. Put the details in the body: what was added, how it was verified, and what is not done yet.
 - **Prototypes:** Python proof-of-concept code for GPMF parsing, sensor events and trail matching is in `gopro/poc/`. See its README.
 
