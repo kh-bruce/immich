@@ -2,6 +2,7 @@
   import GoproBasicInfo from '#lib/components/gopro/GoproBasicInfo.svelte';
   import GoproHilightList from '#lib/components/gopro/GoproHilightList.svelte';
   import GoproSection from '#lib/components/gopro/GoproSection.svelte';
+  import GoproSensorSection from '#lib/components/gopro/GoproSensorSection.svelte';
   import GoproTrackSection from '#lib/components/gopro/GoproTrackSection.svelte';
   import { getBasicInfo, getBasicSummary } from '#lib/utils/gopro-basic-info.ts';
   import { HILIGHT_COLOR, getEventCounts, getTrackSummary } from '#lib/utils/gopro.ts';
@@ -65,4 +66,11 @@
   <GoproHilightList assetId={asset.id} {data} />
 </GoproSection>
 
-<GoproSection key="sensor" icon={mdiPulse} title={$t('gopro_section_sensor')} summary={sensorSummary} />
+<!-- Time-lapse videos have no live readings: a second of video is more than a second of riding. -->
+{#if data.series && !data.timeLapse}
+  <GoproSection key="sensor" icon={mdiPulse} title={$t('gopro_section_sensor')} summary={sensorSummary}>
+    <GoproSensorSection assetId={asset.id} {data} series={data.series} />
+  </GoproSection>
+{:else}
+  <GoproSection key="sensor" icon={mdiPulse} title={$t('gopro_section_sensor')} summary={sensorSummary} />
+{/if}
