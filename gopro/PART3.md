@@ -5,7 +5,7 @@
 | 步驟 | 內容 | 狀態 |
 |---|---|---|
 | 1 | **路線資料和比對**（伺服器）：下載 2025-09-01 的 Whistler 路線、精簡後放進 repo；把 GPS 軌跡對應到路線的程式和測試 | 完成（2026-12-03） |
-| 2 | **存起來和 API**（伺服器）：擷取中繼資料時順便辨識路線、存進 `asset_gopro`；API 回傳路段和影片附近的路線；重新掃描 | 還沒做 |
+| 2 | **存起來和 API**（伺服器）：擷取中繼資料時順便辨識路線、存進 `asset_gopro`；API 回傳路段和影片附近的路線；重新掃描 | 完成（2026-12-03） |
 | 3 | **搜尋**（伺服器）：Immich 的搜尋加上 GoPro 的 5 個條件，計數也能用；重新產生 OpenAPI 和 SDK | 還沒做 |
 | 4 | **網頁：路線**：地圖上依難度上色的路線和圖例、位置標籤上的路線名稱、「經過的 Whistler 路線」清單、HiLight 的路線名稱、資料來源 | 還沒做 |
 | 5 | **網頁：搜尋，和整體驗證**：搜尋選單的「GoPro」、即時的「符合 N 支影片」、結果頁的條件標籤；對照 SPEC 和設計稿；更新 `CLAUDE.md` | 還沒做 |
@@ -148,17 +148,60 @@
 - **沒有標準答案**：上面驗證的是「程式跟原型一致」，不是「辨識結果是對的」。結果對不對要等網頁做好後請使用者看。
 - 低信心的段落多半在好幾條路線並排或交錯的地方（例如 Lower A-Line、Lower Ez Does It、Hornet 一帶），GPS 分不出來。
 
-### 第 2 步要處理的事
+## 第 2 步：存起來和 API
 
-- **路線資料檔要跟著程式一起出現在 `dist`**：伺服器執行的是編譯到 `dist` 的程式，`.json.gz` 不會自動複製過去。要在 `server/nest-cli.json` 的 `compilerOptions` 加 `assets`（Immich 原有的檔案，加一行）。單元測試直接跑 `src`，所以第 1 步的測試不受影響。
-- **`timeScale`**：縮時影片要傳「影片 1 秒等於真實幾秒」。`GoproData` 裡沒有直接存這個數字，可以用 `gpsTime` 的頭尾除以影片長度算，或在 `deriveGopro` 裡順手帶出來。
-- **存在哪裡**：路段清單放進 `asset_gopro.data`（`GoproData` 多一個 `trails`），不用 migration。
-- **地圖底層的路線**：API 要回傳影片附近的路段（名稱、難度、種類、座標）。`TrailNetwork` 目前只能查某個點附近的路段編號，還要加「某個範圍內的路段」。
+### 做了什麼
 
-### 開發環境的注意事項
+- **擷取中繼資料時辨識路線**：`deriveGopro(raw, trails)` 多一個參數，傳入路線網路就把軌跡對應到路線，結果放在 `GoproData.trails`，跟其他 GoPro 資料一起存進 `asset_gopro.data`。不用 migration。
+  - 用存進資料庫的軌跡（四捨五入過的）來比對，之後拿資料庫裡的軌跡重算會得到一樣的結果。
+  - 縮時影片的 `timeScale` 直接用 `deriveGopro` 算出來的值。
+  - 沒有軌跡、或軌跡不在路線資料的範圍內：`trails` 是 `null`。
+  - `MetadataService` 第一次用到時讀路線資料檔。讀不到時記一行警告，GoPro 資料照樣存，只是沒有路線（不會因為路線資料壞掉而失去 HiLight 和軌跡）。
+- **路線資料檔跟著編譯**：`server/nest-cli.json` 加 `assets`，`.json.gz` 會複製到 `dist/utils/gopro/data/`。正式的 Docker 映像檔用 `pnpm build`（`nest build`）和 `pnpm deploy`（打包 `dist`），也會帶到。
+- **`GET /api/assets/{id}/gopro`**：回傳的 `gopro` 多了 `trails`，每段的欄位見第 1 步的 `GoproTrailSegment`。
+- **新端點 `GET /api/assets/{id}/gopro/trails`**：地圖底層要畫的路線。
+  - 回傳 `{ "map": { "source", "date", "ways": [...] } }`。`source` 是「OpenStreetMap contributors (ODbL)」，`date` 是資料的日期，網頁的資料來源那行可以直接用。
+  - `ways`：軌跡範圍往外 200 m 內的路線和纜車，依編號排序。每條有 `id`、`kind`（`trail`、`lift`）、`type`（OSM 的 `path`、`track`、`chair_lift` 等）、`name`、`difficulty`，以及 `latitude`、`longitude` 兩個陣列（小數 6 位，約 10 cm）。
+  - 影片沒有路線（沒有軌跡、範圍外、照片、其他相機的影片）時 `map` 是 `null`，狀態碼 200。權限跟讀取項目相同。
+  - `TrailNetwork.within(box)`：找出範圍跟方框重疊的路段。
+- **OpenAPI 和 SDK** 重新產生：網頁可以用 `getAssetGoproTrails({ id })`。新的型別有 `GoproTrailSegmentDto`、`GoproTrailMapDto`、`GoproTrailWayDto`、`AssetGoproTrailsResponseDto`，enum 有 `GoproTrailDifficulty`、`GoproTrailConfidence`、`GoproTrailSegmentKind`、`GoproTrailWayKind`。
+- 改到 Immich 原有的檔案：`metadata.service.ts`（傳入路線網路，加一個讀路線資料的小函式）和 `nest-cli.json`（一行）。其他都在 GoPro 自己的檔案裡。
+
+### 重新掃描
+
+用 API 觸發「擷取中繼資料 → 全部」（`PUT /api/jobs/metadataExtraction`，`force: true`）。302 筆 GoPro 資料約 12.5 分鐘全部重寫，工作沒有失敗，記錄裡沒有 GoPro 或路線資料的警告。
+
+### 驗證結果（2026-12-03）
+
+- **資料庫跟試跑一致**：200 支有軌跡的影片，存進資料庫的路段跟第 1 步最後的試跑（同一份程式和資料，用資料庫裡的軌跡跑）逐欄比對，**200 支全部相同**，包括 4 支縮時影片。
+- 198 支有路段；沒有的 2 支跟第 1 步一樣（GX012283 和一支 1.7 秒的修剪檔）。沒有軌跡的 102 支都沒有路段。
+- 每支影片各段的距離加起來都等於軌跡的總距離。
+- **API**（用使用者給的 API key 呼叫，302 支 GoPro 影片兩個端點各一次）：
+  - 全部回 200。198 支有 `map`，104 支是 `null`（102 支沒有軌跡、2 支範圍外）。照片是 `null`，不存在的編號回 400。
+  - 每個有名字的路段，那條路線都在 `map.ways` 裡。
+  - 每張地圖的路段數：中位數 28 條，最少 2 條，最多 220 條。回應大小中位數 42 KB，最大 152 KB。回應時間中位數 7 毫秒，最慢 184 毫秒（第一次要讀路線資料檔）。
+  - GX012259：Original Sin（Black，高）→ Filthy Ape（Pro Line，低）→ Bear Cub Road（中）→ Blue Velvet（Blue，高）…；地圖 32 條路段（含 2 條纜車），50 KB，有 Filthy Ape 和 Original Sin。
+- **單元測試**新增 12 個：
+  - 比對 1 個（方框內的路段）。
+  - `deriveGopro` 3 個（有路段、沒有軌跡或沒有路線網路、範圍外）。
+  - service 3 個（權限、回傳附近的路線、沒有路線時是 `null`）。
+  - controller 3 個。
+  - metadata 2 個（範圍外不存路段；讀不到路線資料時照樣存 GoPro 資料）。原本「存 GoPro 資料」的測試也加上檢查路段。
+- 伺服器全部 2,563 個單元測試通過，`tsc`、eslint、prettier 也通過。
+- `quikdownloads` 和 `gopro_time_tools` 沒有任何檔案被新增或修改。
+
+### 給第 4 步（網頁）
+
+- 路線清單、位置標籤、HiLight 的路線名稱都從 `gopro.trails` 來。
+- 地圖底層的路線另外呼叫 `getAssetGoproTrails`，`map` 是 `null` 就不畫，也不顯示路線清單和資料來源。
+- 低信心時才顯示「也可能是」（`alternatives`），其他信心不顯示。
+
+## 開發環境的注意事項
 
 - **跟原型比對用的檔案不在 repo 裡**，都在這次工作階段的暫存資料夾，之後可能不見：兩份原始下載（2025-09-01、2026-12-02）、Python 參考版、比較用的腳本。要重做的話，照上面「驗證結果」的四層重寫。
 - 原型用的 2026-12-02 路線資料（`whistler_big.json`）從來沒有進過 repo。`poc/README.md` 原本把 `data/whistler_all.json` 寫成路線資料，其實那是 209 支影片的 GPS 軌跡，已經改正。
 - **算距離不要用 `Math.hypot`**：Node 的 `Math.hypot` 比 `Math.sqrt(x * x + y * y)` 慢將近一倍（200 支影片 1.3 秒對 0.8 秒），最後一位數也可能不同，會讓 1 支影片的一個交界移動一個點，跟參考版對不起來。`trails.ts` 裡用自己的 `length()`，eslint 的那條規則在那一行關掉。
 - 在容器裡跑大量資料的做法：把輸入檔用 `docker exec -i gopro_server sh -c 'cat > /tmp/...' < 檔案` 放進容器（`docker cp` 在 Git Bash 裡路徑會出錯），寫一個暫時的 `*.spec.ts` 用 vitest 跑，跑完刪掉。
+- **DTO 的 enum 加 `.nullable()` 要放在 `.meta({ id })` 外面**：寫成 `z.enum([...]).nullable().meta({ id })` 的話，產生的 SDK enum 會多一個沒有值的 `Null` 成員，SDK 編譯失敗。先定義有 `id` 的 enum，用的地方再 `.nullable()`。
+- 改了 DTO 之後重新產生 OpenAPI 和 SDK 的步驟，見 `PART2.md` 的開發環境注意事項。這次伺服器重新編譯約 2 分鐘。
 - Overpass 的公開伺服器常常回 502，腳本會自動換伺服器重試；這次試到第 3 輪才成功。查某一天的資料要在查詢開頭加 `[date:"…"]`，回傳的 `timestamp_osm_base` 仍然是今天，不能用它判斷日期。

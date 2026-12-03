@@ -4653,6 +4653,63 @@
         "x-immich-state": "Alpha"
       }
     },
+    "/assets/{id}/gopro/trails": {
+      "get": {
+        "description": "Retrieve the trails and lifts around the GPS track of the specified GoPro video, for drawing them on its map. The `map` property is null when the video has no trails: no GPS track, or outside the area of the trail data.",
+        "operationId": "getAssetGoproTrails",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetGoproTrailsResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve trails around an asset GoPro track",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v3.4.2",
+            "state": "Added"
+          },
+          {
+            "version": "v3.4.2",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-permission": "asset.read",
+        "x-immich-state": "Alpha"
+      }
+    },
     "/assets/{id}/metadata": {
       "get": {
         "description": "Retrieve all metadata key-value pairs associated with the specified asset.",
@@ -21235,6 +21292,23 @@
         ],
         "type": "object"
       },
+      "AssetGoproTrailsResponseDto": {
+        "properties": {
+          "map": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoproTrailMapDto"
+              }
+            ],
+            "description": "Null when the video has no trails",
+            "nullable": true
+          }
+        },
+        "required": [
+          "map"
+        ],
+        "type": "object"
+      },
       "AssetIdErrorReason": {
         "description": "Error reason if failed",
         "enum": [
@@ -23267,6 +23341,14 @@
             ],
             "description": "Null when there is no usable GPS track",
             "nullable": true
+          },
+          "trails": {
+            "description": "The trails and lifts along the track, in order. Null without a track, or outside the trail data",
+            "items": {
+              "$ref": "#/components/schemas/GoproTrailSegmentDto"
+            },
+            "nullable": true,
+            "type": "array"
           }
         },
         "required": [
@@ -23281,7 +23363,8 @@
           "settings",
           "stats",
           "timeLapse",
-          "track"
+          "track",
+          "trails"
         ],
         "type": "object"
       },
@@ -23629,6 +23712,194 @@
           "t"
         ],
         "type": "object"
+      },
+      "GoproTrailConfidence": {
+        "description": "How well the GPS points fit the trail",
+        "enum": [
+          "high",
+          "medium",
+          "low"
+        ],
+        "type": "string"
+      },
+      "GoproTrailDifficulty": {
+        "description": "Whistler trail difficulty: Green, Blue, Black, Double Black, Pro Line",
+        "enum": [
+          "green",
+          "blue",
+          "black",
+          "double-black",
+          "pro"
+        ],
+        "type": "string"
+      },
+      "GoproTrailMapDto": {
+        "properties": {
+          "date": {
+            "description": "The day the trail data is from (ISO 8601)",
+            "type": "string"
+          },
+          "source": {
+            "description": "Where the trail data comes from, with its licence",
+            "type": "string"
+          },
+          "ways": {
+            "description": "The trails and lifts around the track",
+            "items": {
+              "$ref": "#/components/schemas/GoproTrailWayDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "source",
+          "ways"
+        ],
+        "type": "object"
+      },
+      "GoproTrailSegmentDto": {
+        "properties": {
+          "alternatives": {
+            "description": "Other trails the rider may have been on, most likely first",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "confidence": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoproTrailConfidence"
+              }
+            ],
+            "description": "How well the GPS points fit the trail; null when off",
+            "nullable": true
+          },
+          "difficulty": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoproTrailDifficulty"
+              }
+            ],
+            "description": "Null when the trail has no difficulty",
+            "nullable": true
+          },
+          "distance": {
+            "description": "Distance in metres; the segments add up to the distance of the track",
+            "format": "double",
+            "type": "number"
+          },
+          "end": {
+            "description": "End in seconds from the start of the video; the next segment starts here",
+            "format": "double",
+            "type": "number"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GoproTrailSegmentKind"
+          },
+          "maxSpeed": {
+            "description": "Top speed in m/s",
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "description": "Trail or lift name; null for an unnamed way and when off",
+            "nullable": true,
+            "type": "string"
+          },
+          "start": {
+            "description": "Start in seconds from the start of the video",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "alternatives",
+          "confidence",
+          "difficulty",
+          "distance",
+          "end",
+          "kind",
+          "maxSpeed",
+          "name",
+          "start"
+        ],
+        "type": "object"
+      },
+      "GoproTrailSegmentKind": {
+        "description": "A trail, a lift, or off every known trail",
+        "enum": [
+          "trail",
+          "lift",
+          "off"
+        ],
+        "type": "string"
+      },
+      "GoproTrailWayDto": {
+        "properties": {
+          "difficulty": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoproTrailDifficulty"
+              }
+            ],
+            "description": "Null when the trail has no difficulty",
+            "nullable": true
+          },
+          "id": {
+            "description": "OpenStreetMap way ID",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GoproTrailWayKind"
+          },
+          "latitude": {
+            "description": "Latitude of each point in degrees",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "longitude": {
+            "description": "Longitude of each point in degrees",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "Trail or lift name",
+            "nullable": true,
+            "type": "string"
+          },
+          "type": {
+            "description": "OpenStreetMap highway or aerialway value, e.g. path, track or chair_lift",
+            "type": "string"
+          }
+        },
+        "required": [
+          "difficulty",
+          "id",
+          "kind",
+          "latitude",
+          "longitude",
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
+      "GoproTrailWayKind": {
+        "description": "A trail or a lift",
+        "enum": [
+          "trail",
+          "lift"
+        ],
+        "type": "string"
       },
       "HlsVideoResolution": {
         "description": "HLS video resolution",

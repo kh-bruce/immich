@@ -1534,6 +1534,25 @@ export type GoproTrackDto = {
     /** Seconds from the start of the video */
     t: number[];
 };
+export type GoproTrailSegmentDto = {
+    /** Other trails the rider may have been on, most likely first */
+    alternatives: string[];
+    /** How well the GPS points fit the trail; null when off */
+    confidence: (GoproTrailConfidence) | null;
+    /** Null when the trail has no difficulty */
+    difficulty: (GoproTrailDifficulty) | null;
+    /** Distance in metres; the segments add up to the distance of the track */
+    distance: number;
+    /** End in seconds from the start of the video; the next segment starts here */
+    end: number;
+    kind: GoproTrailSegmentKind;
+    /** Top speed in m/s */
+    maxSpeed: number;
+    /** Trail or lift name; null for an unnamed way and when off */
+    name: string | null;
+    /** Start in seconds from the start of the video */
+    start: number;
+};
 export type GoproDataDto = {
     camera: GoproCameraDto;
     /** Video length in seconds */
@@ -1557,10 +1576,39 @@ export type GoproDataDto = {
     timeLapse: boolean;
     /** Null when there is no usable GPS track */
     track: (GoproTrackDto) | null;
+    /** The trails and lifts along the track, in order. Null without a track, or outside the trail data */
+    trails: GoproTrailSegmentDto[] | null;
 };
 export type AssetGoproResponseDto = {
     /** Null when the asset has no GoPro data */
     gopro: (GoproDataDto) | null;
+};
+export type GoproTrailWayDto = {
+    /** Null when the trail has no difficulty */
+    difficulty: (GoproTrailDifficulty) | null;
+    /** OpenStreetMap way ID */
+    id: number;
+    kind: GoproTrailWayKind;
+    /** Latitude of each point in degrees */
+    latitude: number[];
+    /** Longitude of each point in degrees */
+    longitude: number[];
+    /** Trail or lift name */
+    name: string | null;
+    /** OpenStreetMap highway or aerialway value, e.g. path, track or chair_lift */
+    "type": string;
+};
+export type GoproTrailMapDto = {
+    /** The day the trail data is from (ISO 8601) */
+    date: string;
+    /** Where the trail data comes from, with its licence */
+    source: string;
+    /** The trails and lifts around the track */
+    ways: GoproTrailWayDto[];
+};
+export type AssetGoproTrailsResponseDto = {
+    /** Null when the video has no trails */
+    map: (GoproTrailMapDto) | null;
 };
 export type AssetMetadataResponseDto = {
     /** Metadata key */
@@ -5174,6 +5222,19 @@ export function getAssetGopro({ id }: {
     }));
 }
 /**
+ * Retrieve trails around an asset GoPro track
+ */
+export function getAssetGoproTrails({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AssetGoproTrailsResponseDto;
+    }>(`/assets/${encodeURIComponent(id)}/gopro/trails`, {
+        ...opts
+    }));
+}
+/**
  * Get asset metadata
  */
 export function getAssetMetadata({ id }: {
@@ -8690,6 +8751,27 @@ export enum AssetEditAction {
 export enum MirrorAxis {
     Horizontal = "horizontal",
     Vertical = "vertical"
+}
+export enum GoproTrailConfidence {
+    High = "high",
+    Medium = "medium",
+    Low = "low"
+}
+export enum GoproTrailDifficulty {
+    Green = "green",
+    Blue = "blue",
+    Black = "black",
+    DoubleBlack = "double-black",
+    Pro = "pro"
+}
+export enum GoproTrailSegmentKind {
+    Trail = "trail",
+    Lift = "lift",
+    Off = "off"
+}
+export enum GoproTrailWayKind {
+    Trail = "trail",
+    Lift = "lift"
 }
 export enum AssetMediaSize {
     Original = "original",

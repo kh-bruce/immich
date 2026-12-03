@@ -1,4 +1,5 @@
 import { GoproGpsPoint, GoproRaw, GoproSample } from 'src/utils/gopro/reader.js';
+import { GoproTrailSegment, TrailNetwork, matchTrails } from 'src/utils/gopro/trails.js';
 
 // Turns the raw readings of a video into what Immich stores and shows:
 // HiLights, a cleaned GPS track with its summary, per-second sensor values and sensor events.
@@ -99,6 +100,8 @@ export type GoproData = {
   series: GoproSeries | null;
   events: GoproEvents;
   stats: GoproStats;
+  // the trails and lifts along the track; null without a track, or when it is outside the area of the trail data
+  trails: GoproTrailSegment[] | null;
 };
 
 const STANDARD_GRAVITY = 9.80665;
@@ -534,8 +537,11 @@ const getLean = (gravity: GoproSample[], seconds: number) => {
   return roll.map((value) => (value === null ? null : Math.round(((((value - usual + 180) % 360) + 360) % 360) - 180)));
 };
 
-/** Derives everything Immich keeps for a GoPro video from the raw readings. */
-export function deriveGopro(raw: GoproRaw): GoproData {
+/**
+Derives everything Immich keeps for a GoPro video from the raw readings.
+`trails` is the network to match the track against; without it there are no trails.
+*/
+export function deriveGopro(raw: GoproRaw, trails?: TrailNetwork): GoproData {
   const { duration } = raw;
   const seconds = Math.ceil(duration);
   // a trimmed file carries a little telemetry from before its first frame and after its last
@@ -554,6 +560,8 @@ export function deriveGopro(raw: GoproRaw): GoproData {
   const timeLapse = timeScale > 1 || (acclRate > 0 && acclRate < TIME_LAPSE_MAX_ACCL_RATE);
 
   const track = buildTrack(shown(usableGpsPoints(raw.gps, timeScale)), timeScale);
+  // trails are matched on the track as it is stored, so that matching it again later gives the same result
+  const storedTrack = track ? roundTrack(track) : null;
 
   const times = accl.map((sample) => sample.t);
   const rawG = accl.map((sample) => Math.hypot(sample.v[0], sample.v[1], sample.v[2]) / STANDARD_GRAVITY);
@@ -596,7 +604,7 @@ export function deriveGopro(raw: GoproRaw): GoproData {
     hilights: mergeHilights(raw.hilights, duration),
     gpsTime: getGpsTime(clock, duration, timeScale),
     gps: track ? getGpsSummary(track, timeScale) : null,
-    track: track ? roundTrack(track) : null,
+    track: storedTrack,
     series,
     events: {
       airtime,
@@ -614,5 +622,6 @@ export function deriveGopro(raw: GoproRaw): GoproData {
       airtimeLongest: Math.max(0, ...airtime.map((item) => item.duration)),
       audioPeak: audioPeaks.length > 0 ? maxOf(audioPeaks) : null,
     },
+    trails: storedTrack && trails ? matchTrails(trails, storedTrack, timeScale) : null,
   };
 }

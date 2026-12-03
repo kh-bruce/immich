@@ -90,6 +90,8 @@ const OFF = 0;
 
 type Xy = [number, number];
 type IndexedWay = TrailWay & { xy: Xy[] };
+// south, west, north, east
+type Box = [number, number, number, number];
 
 const round = (value: number, digits: number) => {
   const factor = 10 ** digits;
@@ -128,6 +130,7 @@ export class TrailNetwork {
   private ways = new Map<number, IndexedWay>();
   private grid = new Map<string, number[]>();
   private connected = new Map<number, Set<number>>();
+  private extents: { way: TrailWay; box: Box }[] = [];
   private kx: number;
   private origin: { latitude: number; longitude: number };
 
@@ -150,6 +153,12 @@ export class TrailNetwork {
     for (const way of ways) {
       const xy = way.points.map(([latitude, longitude]) => this.project(latitude, longitude));
       this.ways.set(way.id, { ...way, xy });
+      const latitudes = way.points.map(([latitude]) => latitude);
+      const longitudes = way.points.map(([, longitude]) => longitude);
+      this.extents.push({
+        way,
+        box: [Math.min(...latitudes), Math.min(...longitudes), Math.max(...latitudes), Math.max(...longitudes)],
+      });
       for (let index = 0; index < xy.length - 1; index++) {
         const [x1, y1] = xy[index];
         const [x2, y2] = xy[index + 1];
@@ -221,6 +230,17 @@ export class TrailNetwork {
 
   getWay(id: number) {
     return this.ways.get(id);
+  }
+
+  /**
+  The ways whose extent overlaps a box (south, west, north, east), lowest id first: every way with a point in the
+  box or a piece across it, and some that only pass near it.
+  */
+  within([south, west, north, east]: Box): TrailWay[] {
+    return this.extents
+      .filter(({ box }) => box[0] <= north && box[2] >= south && box[1] <= east && box[3] >= west)
+      .map(({ way }) => way)
+      .toSorted((a, b) => a.id - b.id);
   }
 
   /** Ids of the ways that may be within reach of a position, lowest first. */

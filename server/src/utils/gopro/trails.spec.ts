@@ -533,6 +533,29 @@ describe('TrailNetwork', () => {
     expect(network.near([600, 600])).toEqual([]);
   });
 
+  it('should find the ways in a box', () => {
+    const network = makeNetwork(
+      makeWay(3, [
+        [0, 0],
+        [100, 0],
+      ]),
+      // crosses the box without a point in it
+      makeWay(1, [
+        [50, -500],
+        [50, 500],
+      ]),
+      makeWay(2, [
+        [1000, 1000],
+        [1100, 1000],
+      ]),
+    );
+    const [south, west] = toLatLon([-50, -50]);
+    const [north, east] = toLatLon([150, 50]);
+
+    expect(network.within([south, west, north, east]).map(({ id }) => id)).toEqual([1, 3]);
+    expect(network.within([south, west, north, east])[1]).toMatchObject({ name: 'Trail 3', points: expect.any(Array) });
+  });
+
   it('should know which ways share a point', () => {
     expect(network.touches(1, 2)).toBe(true);
     expect(network.touches(2, 1)).toBe(true);

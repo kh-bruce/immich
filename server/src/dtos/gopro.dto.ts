@@ -109,6 +109,33 @@ const GoproStatsSchema = z
   })
   .meta({ id: 'GoproStatsDto' });
 
+const GoproTrailDifficultySchema = z
+  .enum(['green', 'blue', 'black', 'double-black', 'pro'])
+  .describe('Whistler trail difficulty: Green, Blue, Black, Double Black, Pro Line')
+  .meta({ id: 'GoproTrailDifficulty' });
+
+const GoproTrailConfidenceSchema = z
+  .enum(['high', 'medium', 'low'])
+  .describe('How well the GPS points fit the trail')
+  .meta({ id: 'GoproTrailConfidence' });
+
+const GoproTrailSegmentSchema = z
+  .object({
+    start: seconds().describe('Start in seconds from the start of the video'),
+    end: seconds().describe('End in seconds from the start of the video; the next segment starts here'),
+    kind: z
+      .enum(['trail', 'lift', 'off'])
+      .describe('A trail, a lift, or off every known trail')
+      .meta({ id: 'GoproTrailSegmentKind' }),
+    name: z.string().nullable().describe('Trail or lift name; null for an unnamed way and when off'),
+    difficulty: GoproTrailDifficultySchema.nullable().describe('Null when the trail has no difficulty'),
+    distance: double().describe('Distance in metres; the segments add up to the distance of the track'),
+    maxSpeed: double().describe('Top speed in m/s'),
+    confidence: GoproTrailConfidenceSchema.nullable().describe('How well the GPS points fit the trail; null when off'),
+    alternatives: z.array(z.string()).describe('Other trails the rider may have been on, most likely first'),
+  })
+  .meta({ id: 'GoproTrailSegmentDto' });
+
 const GoproDataSchema = z
   .object({
     duration: double().describe('Video length in seconds'),
@@ -125,6 +152,10 @@ const GoproDataSchema = z
     series: GoproSeriesSchema.nullable().describe('Null when the video has no sensor data'),
     events: GoproEventsSchema,
     stats: GoproStatsSchema,
+    trails: z
+      .array(GoproTrailSegmentSchema)
+      .nullable()
+      .describe('The trails and lifts along the track, in order. Null without a track, or outside the trail data'),
   })
   .meta({ id: 'GoproDataDto' });
 
@@ -135,3 +166,31 @@ const AssetGoproResponseSchema = z
   .meta({ id: 'AssetGoproResponseDto' });
 
 export class AssetGoproResponseDto extends createZodDto(AssetGoproResponseSchema) {}
+
+const GoproTrailWaySchema = z
+  .object({
+    id: z.int().describe('OpenStreetMap way ID'),
+    kind: z.enum(['trail', 'lift']).describe('A trail or a lift').meta({ id: 'GoproTrailWayKind' }),
+    type: z.string().describe('OpenStreetMap highway or aerialway value, e.g. path, track or chair_lift'),
+    name: z.string().nullable().describe('Trail or lift name'),
+    difficulty: GoproTrailDifficultySchema.nullable().describe('Null when the trail has no difficulty'),
+    latitude: z.array(double()).describe('Latitude of each point in degrees'),
+    longitude: z.array(double()).describe('Longitude of each point in degrees'),
+  })
+  .meta({ id: 'GoproTrailWayDto' });
+
+const GoproTrailMapSchema = z
+  .object({
+    source: z.string().describe('Where the trail data comes from, with its licence'),
+    date: z.string().describe('The day the trail data is from (ISO 8601)'),
+    ways: z.array(GoproTrailWaySchema).describe('The trails and lifts around the track'),
+  })
+  .meta({ id: 'GoproTrailMapDto' });
+
+const AssetGoproTrailsResponseSchema = z
+  .object({
+    map: GoproTrailMapSchema.nullable().describe('Null when the video has no trails'),
+  })
+  .meta({ id: 'AssetGoproTrailsResponseDto' });
+
+export class AssetGoproTrailsResponseDto extends createZodDto(AssetGoproTrailsResponseSchema) {}

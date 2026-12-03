@@ -41,4 +41,28 @@ describe(GoproController.name, () => {
       expect(service.getForAsset).toHaveBeenCalledWith(undefined, id);
     });
   });
+
+  describe('GET /assets/:id/gopro/trails', () => {
+    it('should be an authenticated route', async () => {
+      await request(ctx.getHttpServer()).get(`/assets/${factory.uuid()}/gopro/trails`);
+      expect(ctx.authenticate).toHaveBeenCalled();
+    });
+
+    it('should require a valid uuid', async () => {
+      const { status, body } = await request(ctx.getHttpServer()).get(`/assets/123/gopro/trails`);
+      expect(status).toBe(400);
+      expect(body).toEqual(factory.responses.validationError([{ path: ['id'], message: 'Invalid UUID' }]));
+    });
+
+    it('should return what the service returns', async () => {
+      const id = factory.uuid();
+      service.getTrails.mockResolvedValue({ map: null });
+
+      const { status, body } = await request(ctx.getHttpServer()).get(`/assets/${id}/gopro/trails`);
+
+      expect(status).toBe(200);
+      expect(body).toEqual({ map: null });
+      expect(service.getTrails).toHaveBeenCalledWith(undefined, id);
+    });
+  });
 });

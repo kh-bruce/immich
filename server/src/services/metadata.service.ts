@@ -33,6 +33,7 @@ import { getAssetFiles } from 'src/utils/asset.util.js';
 import { isAssetChecksumConstraint } from 'src/utils/database.js';
 import { mergeTimeZone } from 'src/utils/date.js';
 import { deriveGopro } from 'src/utils/gopro/derive.js';
+import { getTrailData } from 'src/utils/gopro/trail-data.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched, isFaceImportEnabled } from 'src/utils/misc.js';
 import { upsertTags } from 'src/utils/tag.js';
@@ -548,7 +549,7 @@ export class MetadataService extends BaseService {
         return;
       }
 
-      const data = deriveGopro(raw);
+      const data = deriveGopro(raw, this.getTrailNetwork());
       await this.goproRepository.upsert({
         assetId: asset.id,
         hilightCount: data.hilights.length,
@@ -560,6 +561,17 @@ export class MetadataService extends BaseService {
     } catch (error) {
       this.logger.warn(`Unable to read GoPro data of asset ${asset.id} (${asset.originalPath}): ${error}`);
     }
+  }
+
+  /** The trails to match GoPro tracks against. Without them the GoPro data is still stored, with no trails. */
+  private getTrailNetwork() {
+    let network;
+    try {
+      network = getTrailData().network;
+    } catch (error) {
+      this.logger.warn(`Unable to read the trail data: ${error}`);
+    }
+    return network;
   }
 
   private getSidecarCandidates({ files, originalPath }: { files: AssetFile[]; originalPath: string }) {

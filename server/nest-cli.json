@@ -4,6 +4,7 @@
   "sourceRoot": "src",
   "compilerOptions": {
     "deleteOutDir": false,
+    "assets": ["utils/gopro/data/*.json.gz"],
     "plugins": [
       {
         "name": "@nestjs/swagger",

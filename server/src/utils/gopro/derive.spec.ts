@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deriveGopro, mergeHilights, usableGpsPoints } from 'src/utils/gopro/derive.js';
 import { GoproGpsPoint, GoproRaw, GoproSample } from 'src/utils/gopro/reader.js';
+import { TrailNetwork } from 'src/utils/gopro/trails.js';
 
 const GRAVITY = 9.80665;
 const START = Date.UTC(2025, 6, 15, 2, 23, 48);
@@ -180,6 +181,45 @@ describe('usableGpsPoints', () => {
 });
 
 describe('deriveGopro', () => {
+  // a trail along the track of makeGps, from just south of its start to 300 m north
+  const network = new TrailNetwork([
+    {
+      id: 1,
+      kind: 'trail',
+      type: 'path',
+      name: 'Test Trail',
+      difficulty: 'blue',
+      oneway: 0,
+      bike: true,
+      points: [
+        [50.0995, -122.95],
+        [50.1027, -122.95],
+      ],
+    },
+  ]);
+
+  it('should match the track against the trails', () => {
+    const data = deriveGopro(makeRaw({ duration: 20, gps: makeGps(20) }), network);
+
+    expect(data.trails).toEqual([
+      expect.objectContaining({ kind: 'trail', name: 'Test Trail', difficulty: 'blue', confidence: 'high' }),
+    ]);
+    expect(data.trails![0].start).toBe(data.track!.t[0]);
+    expect(data.trails![0].end).toBe(data.track!.t.at(-1));
+    expect(data.trails![0].distance).toBeCloseTo(data.gps!.distance, 0);
+  });
+
+  it('should have no trails without a track or without the trail network', () => {
+    expect(deriveGopro(makeRaw({ duration: 20 }), network).trails).toBeNull();
+    expect(deriveGopro(makeRaw({ duration: 20, gps: makeGps(20) })).trails).toBeNull();
+  });
+
+  it('should have no trails for a track away from every trail', () => {
+    const gps = makeGps(20, () => ({ longitude: -120 }));
+
+    expect(deriveGopro(makeRaw({ duration: 20, gps }), network).trails).toBeNull();
+  });
+
   it('should report only HiLights and camera for a video without telemetry', () => {
     const result = deriveGopro(
       makeRaw({

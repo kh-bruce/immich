@@ -7,6 +7,20 @@ import { videoInfoStub } from 'test/fixtures/media.stub.js';
 import { getForMetadataExtraction } from 'test/mappers.js';
 import { ServiceMocks, newTestService } from 'test/utils.js';
 
+const trailData = vi.hoisted(() => ({ broken: false }));
+vi.mock('src/utils/gopro/trail-data.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('src/utils/gopro/trail-data.js')>();
+  return {
+    ...actual,
+    getTrailData: () => {
+      if (trailData.broken) {
+        throw new Error('ENOENT: no such file or directory');
+      }
+      return actual.getTrailData();
+    },
+  };
+});
+
 const makeRaw = (raw: Partial<GoproRaw> = {}): GoproRaw => ({
   duration: 20,
   muid: 'abcd',
@@ -23,14 +37,14 @@ const makeRaw = (raw: Partial<GoproRaw> = {}): GoproRaw => ({
   ...raw,
 });
 
-/** 20 seconds at 5 m/s, going down 2 m each second. */
-const makeGps = () => {
+/** 20 seconds at 5 m/s, going down 2 m each second; at Whistler unless `latitude` says otherwise. */
+const makeGps = (latitude = 50.1) => {
   const points: GoproGpsPoint[] = [];
   for (let index = 0; index < 20 * 18; index++) {
     const t = index / 18;
     points.push({
       t,
-      latitude: 50.1 + t * 0.000045,
+      latitude: latitude + t * 0.000045,
       longitude: -122.95,
       altitude: 800 - 2 * t,
       speed: 5,
@@ -54,6 +68,7 @@ describe(`${MetadataService.name} (GoPro)`, () => {
   };
 
   beforeEach(() => {
+    trailData.broken = false;
     ({ sut, mocks } = newTestService(MetadataService));
     mocks.metadata.readTags.mockResolvedValue({});
     mocks.config.getWorker.mockReturnValue(ImmichWorker.Microservices);
@@ -95,6 +110,33 @@ describe(`${MetadataService.name} (GoPro)`, () => {
       gps: { distance: row.distance, descent: row.descent, maxSpeed: 5 },
     });
     expect(row.data.track!.t.length).toBeGreaterThan(50);
+    // the track is at Whistler, so it is matched against the trails there
+    expect(row.data.trails!.length).toBeGreaterThan(0);
+    expect(row.data.trails![0].start).toBe(row.data.track!.t[0]);
+  });
+
+  it('should store no trails for a track outside the area of the trail data', async () => {
+    const asset = mockVideo();
+    mocks.gopro.readFile.mockResolvedValue(makeRaw({ gps: makeGps(45) }));
+
+    await sut.handleMetadataExtraction({ id: asset.id });
+
+    const row = mocks.gopro.upsert.mock.calls[0][0];
+    expect(row.data.track).not.toBeNull();
+    expect(row.data.trails).toBeNull();
+  });
+
+  it('should store the GoPro data without trails when the trail data cannot be read', async () => {
+    const asset = mockVideo();
+    trailData.broken = true;
+    mocks.gopro.readFile.mockResolvedValue(makeRaw({ gps: makeGps() }));
+
+    await sut.handleMetadataExtraction({ id: asset.id });
+
+    const row = mocks.gopro.upsert.mock.calls[0][0];
+    expect(row).toMatchObject({ assetId: asset.id, hilightCount: 2, maxSpeed: 5 });
+    expect(row.data.trails).toBeNull();
+    expect(mocks.logger.warn).toHaveBeenCalledWith(expect.stringContaining('Unable to read the trail data'));
   });
 
   it('should leave the track columns empty for a GoPro video without GPS', async () => {
