@@ -4,7 +4,7 @@ import GoproUnsupportedNotice from '#lib/components/gopro/GoproUnsupportedNotice
 import { goproManager } from '#lib/managers/gopro-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { factory } from '#test/unit/factories.ts';
-import { goproData } from '#test/unit/gopro-data.ts';
+import { goproData, preloadConfigWithoutMap } from '#test/unit/gopro-data.ts';
 import ComponentHost from '#test/unit/mocks/ComponentHost.svelte';
 import { AssetTypeEnum } from '@immich/sdk';
 import { render } from 'vitest-browser-svelte';
@@ -16,7 +16,10 @@ const asset = factory.asset({ type: AssetTypeEnum.Video, originalFileName: 'GX01
 const header = (title: string) => page.getByRole('button', { name: new RegExp(String.raw`^${title}\b`) });
 
 describe('GoproActionSections', () => {
-  beforeEach(() => goproManager.reset());
+  beforeEach(() => {
+    goproManager.reset();
+    preloadConfigWithoutMap();
+  });
   afterAll(() => goproManager.reset());
 
   it('shows the four sections, with basic info collapsed', async () => {
@@ -47,6 +50,14 @@ describe('GoproActionSections', () => {
 
     await expect.element(header('gopro_section_track')).toHaveTextContent('gopro_section_track gopro_no_gps_track');
     await expect.element(header('gopro_section_sensor')).toHaveTextContent('gopro_section_sensor gopro_no_sensor_data');
+    await expect.element(page.getByText('gopro_track_distance')).not.toBeInTheDocument();
+  });
+
+  it('shows the track figures and the elevation profile in the track section', async () => {
+    await render(GoproActionSections, { asset, data: goproData() });
+
+    await expect.element(page.getByText('gopro_track_distance')).toBeVisible();
+    await expect.element(page.getByRole('img', { name: 'gopro_elevation_profile_label' })).toBeVisible();
   });
 
   it('marks time-lapse videos in the sensor header', async () => {

@@ -7,6 +7,7 @@
   import DetailPanelTags from '#lib/components/asset-viewer/DetailPanelTags.svelte';
   import GoproActionToggle from '#lib/components/gopro/GoproActionToggle.svelte';
   import GoproDetailPanel from '#lib/components/gopro/GoproDetailPanel.svelte';
+  import GoproTrackPanel from '#lib/components/gopro/GoproTrackPanel.svelte';
   import { timeToLoadTheMap } from '#lib/constants.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -57,6 +58,7 @@
     })(),
   );
   let previousId: string | undefined = $state();
+  let hasGoproTrack = $state(false);
   let previousRoute = $derived(currentAlbum?.id ? Route.viewAlbum(currentAlbum) : Route.photos());
 
   const albumsQuery = createQuery(() => ({
@@ -277,7 +279,8 @@
     </div>
   </section>
 
-  {#if latlng && publicConfig.map.enabled}
+  <GoproTrackPanel {asset} onTrackChange={(value) => (hasGoproTrack = value)} />
+  {#if latlng && publicConfig.map.enabled && !hasGoproTrack}
     <div class="h-90">
       {#await import('#lib/components/shared-components/map/Map.svelte')}
         {#await delay(timeToLoadTheMap) then}

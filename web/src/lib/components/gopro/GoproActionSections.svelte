@@ -2,6 +2,7 @@
   import GoproBasicInfo from '#lib/components/gopro/GoproBasicInfo.svelte';
   import GoproHilightList from '#lib/components/gopro/GoproHilightList.svelte';
   import GoproSection from '#lib/components/gopro/GoproSection.svelte';
+  import GoproTrackSection from '#lib/components/gopro/GoproTrackSection.svelte';
   import { getBasicInfo, getBasicSummary } from '#lib/utils/gopro-basic-info.ts';
   import { HILIGHT_COLOR, getEventCounts, getTrackSummary } from '#lib/utils/gopro.ts';
   import type { AssetResponseDto, GoproDataDto } from '@immich/sdk';
@@ -41,12 +42,18 @@
   <GoproBasicInfo groups={getBasicInfo($t, data, asset)} />
 </GoproSection>
 
-<GoproSection
-  key="track"
-  icon={mdiMapMarkerPath}
-  title={$t('gopro_section_track')}
-  summary={getTrackSummary(data) ?? $t('gopro_no_gps_track')}
-/>
+{#if data.track && data.gps}
+  <GoproSection key="track" icon={mdiMapMarkerPath} title={$t('gopro_section_track')} summary={getTrackSummary(data)}>
+    <GoproTrackSection assetId={asset.id} track={data.track} gps={data.gps} />
+  </GoproSection>
+{:else}
+  <GoproSection
+    key="track"
+    icon={mdiMapMarkerPath}
+    title={$t('gopro_section_track')}
+    summary={$t('gopro_no_gps_track')}
+  />
+{/if}
 
 <GoproSection
   key="hilight"

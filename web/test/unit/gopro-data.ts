@@ -1,3 +1,6 @@
+import { queryClient } from '#lib/queries/client.ts';
+import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
+import { payload } from '#test/common/payloads.ts';
 import type { GoproDataDto } from '@immich/sdk';
 
 /** A small GoPro data set shaped like GX012161 (gopro/PART1.md, step 4). */
@@ -76,3 +79,12 @@ export class FakePlayer extends EventTarget {
     this.dispatchEvent(new Event('timeupdate'));
   }
 }
+
+/**
+Preloads the public config with the map turned off. The GoPro track map needs MapLibre and map tiles,
+which unit tests do not load; it is checked in the dev web instead (gopro/PART2.md, step 3).
+*/
+export const preloadConfigWithoutMap = () => {
+  const config = payload.publicConfig();
+  queryClient.setQueryData(getPublicConfigQuery().queryKey, { ...config, map: { ...config.map, enabled: false } });
+};

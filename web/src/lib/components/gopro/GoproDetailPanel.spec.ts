@@ -3,14 +3,16 @@ import { goproManager } from '#lib/managers/gopro-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { factory } from '#test/unit/factories.ts';
 import { test } from '#test/unit/fixtures.ts';
-import { goproData } from '#test/unit/gopro-data.ts';
+import { goproData, preloadConfigWithoutMap } from '#test/unit/gopro-data.ts';
 import ComponentHost from '#test/unit/mocks/ComponentHost.svelte';
 import { AssetTypeEnum, type AssetResponseDto } from '@immich/sdk';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
-const show = (asset: AssetResponseDto) =>
-  render(ComponentHost, { content: GoproDetailPanel, contentProps: { asset }, client: queryClient });
+const show = (asset: AssetResponseDto) => {
+  preloadConfigWithoutMap();
+  return render(ComponentHost, { content: GoproDetailPanel, contentProps: { asset }, client: queryClient });
+};
 
 const video = () => factory.asset({ type: AssetTypeEnum.Video });
 
