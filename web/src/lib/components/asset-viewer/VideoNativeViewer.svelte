@@ -2,6 +2,8 @@
   import VideoRemoteViewer from '#lib/components/asset-viewer/VideoRemoteViewer.svelte';
   import FaceEditor from '#lib/components/asset-viewer/face-editor/FaceEditor.svelte';
   import GoproHilightMarkers from '#lib/components/gopro/GoproHilightMarkers.svelte';
+  import GoproTrailBarMenuItem from '#lib/components/gopro/GoproTrailBarMenuItem.svelte';
+  import GoproTrailTimeRange from '#lib/components/gopro/GoproTrailTimeRange.svelte';
   import { assetViewerFadeDuration } from '#lib/constants.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -10,6 +12,7 @@
   import { mediaCapabilitiesManager } from '#lib/managers/media-capabilities-manager.svelte.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
+  import { getAssetGoproQuery } from '#lib/queries/gopro.query.ts';
   import { autoPlayVideo, lang, loopVideo as loopVideoPreference } from '#lib/stores/preferences.store.ts';
   import { getAssetHlsSessionUrl, getAssetHlsUrl, getAssetMediaUrl, getAssetPlaybackUrl } from '#lib/utils.ts';
   import { AssetMediaSize, type AssetResponseDto } from '@immich/sdk';
@@ -27,6 +30,7 @@
     mdiVolumeMedium,
     mdiVolumeMute,
   } from '@mdi/js';
+  import { createQuery } from '@tanstack/svelte-query';
   import 'hls-video-element';
   import type HlsVideoElement from 'hls-video-element';
   import Hls, { AbrController, Events, type FragLoadedData, type FragLoadingData, type HlsConfig } from 'hls.js';
@@ -102,6 +106,19 @@
 
   // GoPro: let the info panel follow and move the playback position.
   $effect(() => (videoPlayer ? goproManager.attachPlayer(videoPlayer, assetId) : undefined));
+
+  // GoPro trail mode, in the main viewer only (gopro/PART3.md, step 4.5): the trails on the progress bar, and
+  // the viewer's buttons and bars fade out while the video plays.
+  const goproQuery = createQuery(() => getAssetGoproQuery(assetId));
+  const goproData = $derived(extendedControls && goproQuery.data?.trails?.length ? goproQuery.data : undefined);
+  const trailBar = $derived(!!goproData && goproManager.trailBar);
+  let controls: HTMLElement | undefined = $state();
+  $effect(() => (trailBar && videoPlayer ? goproManager.startImmersive(videoPlayer) : undefined));
+  // media-chrome would hide the controls on its own when the pointer leaves the video; trail mode hides them
+  // together with the rest of the viewer instead.
+  $effect(() => {
+    controls?.toggleAttribute('noautohide', trailBar);
+  });
 
   const MAX_REBUILDS = 1;
   const SESSION_ID_REGEX = /\/video\/stream\/([0-9a-f-]{36})\//;
@@ -439,7 +456,12 @@
         {/if}
 
         {#if extendedControls}
-          <media-settings-menu hidden anchor="auto" class="min-w-3xs rounded-xl border border-light-300 shadow-sm">
+          <media-settings-menu
+            hidden
+            anchor="auto"
+            class="min-w-3xs rounded-xl border border-light-300 shadow-sm"
+            data-gopro-keep-ui
+          >
             <Icon slot="checked-indicator" icon={mdiCheck} class="m-2" />
             <media-settings-menu-item class="mx-1 rounded-lg p-1 ps-2">
               {$t('media_chrome.playback_rate')}
@@ -459,10 +481,21 @@
                 </media-rendition-menu>
               </media-settings-menu-item>
             {/if}
+            {#if goproData}
+              <GoproTrailBarMenuItem />
+            {/if}
           </media-settings-menu>
         {/if}
 
-        <div class="relative isolate flex h-32 w-full flex-col justify-end px-4">
+        <div
+          bind:this={controls}
+          class={[
+            'relative isolate flex h-32 w-full flex-col justify-end px-4',
+            trailBar && 'transition-opacity duration-500',
+            trailBar && goproManager.uiHidden && 'pointer-events-none opacity-0',
+          ]}
+          data-gopro-keep-ui
+        >
           <div
             class="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-48 bg-black/80 mask-smoothstep-to-top"
           ></div>
@@ -496,7 +529,11 @@
             {/if}
           </media-control-bar>
           <GoproHilightMarkers {assetId} />
-          <immich-time-range class="h-8 w-full rounded-lg px-2 pb-3 outline-none"></immich-time-range>
+          {#if trailBar && goproData?.trails}
+            <GoproTrailTimeRange segments={goproData.trails} duration={goproData.duration} />
+          {:else}
+            <immich-time-range class="h-8 w-full rounded-lg px-2 pb-3 outline-none"></immich-time-range>
+          {/if}
         </div>
       </media-controller>
 

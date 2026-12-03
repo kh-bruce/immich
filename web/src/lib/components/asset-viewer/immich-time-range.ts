@@ -38,6 +38,12 @@ class ImmichTimeRange extends MediaTimeRange {
     event.stopImmediatePropagation();
   }
 
+  /** GoPro trail bar: tells listeners where the thumb is, as a fraction of the track, also while dragging. */
+  override updateBar() {
+    super.updateBar();
+    this.dispatchEvent(new CustomEvent('rangeupdate', { detail: this.range.valueAsNumber }));
+  }
+
   private release() {
     clearTimeout(this.idleTimer);
     this.seeking = false;

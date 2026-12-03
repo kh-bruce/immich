@@ -1,4 +1,4 @@
-import { goproManager } from '#lib/managers/gopro-manager.svelte.ts';
+import { IMMERSIVE_IDLE_MS, goproManager } from '#lib/managers/gopro-manager.svelte.ts';
 import { FakePlayer } from '#test/unit/gopro-data.ts';
 
 describe('goproManager', () => {
@@ -83,6 +83,98 @@ describe('goproManager', () => {
       expect(goproManager.getTime('video-2')).toBeUndefined();
       goproManager.seek('video-2', 10);
       expect(second.currentTime).toBe(4);
+    });
+  });
+
+  it('shows the trails on the progress bar until turned off, and keeps that in the browser', () => {
+    expect(goproManager.trailBar).toBe(true);
+
+    goproManager.trailBar = false;
+    expect(localStorage.getItem('gopro-trail-bar')).toBe('false');
+    goproManager.trailBar = true;
+    expect(localStorage.getItem('gopro-trail-bar')).toBe('true');
+  });
+
+  describe('fading the viewer out in trail mode', () => {
+    let player: FakePlayer;
+    let stop: () => void;
+
+    const play = () => {
+      player.paused = false;
+      player.dispatchEvent(new Event('play'));
+    };
+    const move = (target: EventTarget = document.body) =>
+      target.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      player = new FakePlayer();
+      stop = goproManager.startImmersive(player);
+    });
+    afterEach(() => {
+      stop();
+      vi.useRealTimers();
+    });
+
+    it('fades out a few seconds after the pointer stops while the video plays', () => {
+      play();
+      vi.advanceTimersByTime(IMMERSIVE_IDLE_MS - 1);
+      expect(goproManager.uiHidden).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(goproManager.uiHidden).toBe(true);
+
+      move();
+      expect(goproManager.uiHidden).toBe(false);
+      vi.advanceTimersByTime(IMMERSIVE_IDLE_MS);
+      expect(goproManager.uiHidden).toBe(true);
+
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true }));
+      expect(goproManager.uiHidden).toBe(false);
+    });
+
+    it('stays while paused', () => {
+      vi.advanceTimersByTime(IMMERSIVE_IDLE_MS * 2);
+      expect(goproManager.uiHidden).toBe(false);
+
+      play();
+      vi.advanceTimersByTime(IMMERSIVE_IDLE_MS);
+      expect(goproManager.uiHidden).toBe(true);
+
+      player.paused = true;
+      player.dispatchEvent(new Event('pause'));
+      expect(goproManager.uiHidden).toBe(false);
+      vi.advanceTimersByTime(IMMERSIVE_IDLE_MS * 2);
+      expect(goproManager.uiHidden).toBe(false);
+    });
+
+    it('stays while the pointer rests on the bars and buttons', () => {
+      const bar = document.createElement('div');
+      bar.dataset.goproKeepUi = '';
+      const button = document.createElement('button');
+      bar.append(button);
+      document.body.append(bar);
+
+      play();
+      move(button);
+      vi.advanceTimersByTime(IMMERSIVE_IDLE_MS * 2);
+      expect(goproManager.uiHidden).toBe(false);
+
+      move();
+      vi.advanceTimersByTime(IMMERSIVE_IDLE_MS);
+      expect(goproManager.uiHidden).toBe(true);
+      bar.remove();
+    });
+
+    it('shows everything again when it stops', () => {
+      play();
+      vi.advanceTimersByTime(IMMERSIVE_IDLE_MS);
+      expect(goproManager.uiHidden).toBe(true);
+
+      stop();
+      expect(goproManager.uiHidden).toBe(false);
+      play();
+      vi.advanceTimersByTime(IMMERSIVE_IDLE_MS * 2);
+      expect(goproManager.uiHidden).toBe(false);
     });
   });
 });

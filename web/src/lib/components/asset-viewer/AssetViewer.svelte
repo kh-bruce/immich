@@ -13,6 +13,7 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { EditToolType, editManager } from '#lib/managers/edit/edit-manager.svelte.ts';
   import { eventManager } from '#lib/managers/event-manager.svelte.ts';
+  import { goproManager } from '#lib/managers/gopro-manager.svelte.ts';
   import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
   import { getAssetActions } from '#lib/services/asset.service.ts';
   import { faceManager } from '#lib/stores/face.svelte.ts';
@@ -485,6 +486,9 @@
       navigateAsset('previous');
     }
   };
+
+  // GoPro trail mode (gopro/PART3.md, step 4.5): the bars and buttons fade out while a video plays.
+  const goproFade = $derived(goproManager.uiHidden && 'pointer-events-none opacity-0');
 </script>
 
 <CommandPaletteDefaultProvider name={$t('assets')} actions={[Tag, TagPeople]} />
@@ -507,13 +511,19 @@
 
 <section
   id="immich-asset-viewer"
-  class="fixed inset-s-0 top-0 grid size-full grid-cols-4 grid-rows-[64px_1fr] overflow-hidden bg-black"
+  class={[
+    'fixed inset-s-0 top-0 grid size-full grid-cols-4 grid-rows-[64px_1fr] overflow-hidden bg-black',
+    goproManager.uiHidden && 'cursor-none',
+  ]}
   use:focusTrap
   bind:this={assetViewerHtmlElement}
 >
   <!-- Top navigation bar -->
   {#if $slideshowState === SlideshowState.None && !assetViewerManager.isShowEditor}
-    <div class="col-span-4 col-start-1 row-span-1 row-start-1 transition-transform">
+    <div
+      class={['col-span-4 col-start-1 row-span-1 row-start-1 transition-opacity duration-500', goproFade]}
+      data-gopro-keep-ui
+    >
       <AssetViewerNavBar
         {asset}
         {album}
@@ -543,7 +553,13 @@
   {/if}
 
   {#if $slideshowState === SlideshowState.None && showNavigation && !assetViewerManager.isShowEditor && !assetViewerManager.isFaceEditMode && previousAsset}
-    <div class="col-span-1 col-start-1 row-span-full row-start-1 my-auto justify-self-start">
+    <div
+      class={[
+        'col-span-1 col-start-1 row-span-full row-start-1 my-auto justify-self-start transition-opacity duration-500',
+        goproFade,
+      ]}
+      data-gopro-keep-ui
+    >
       <PreviousAssetAction onPreviousAsset={() => navigateAsset('previous')} />
     </div>
   {/if}
@@ -598,7 +614,10 @@
     {/if}
 
     {#if showActivityStatus}
-      <div class="absolute inset-e-0 bottom-0 me-8 mb-20">
+      <div
+        class={['absolute inset-e-0 bottom-0 me-8 mb-20 transition-opacity duration-500', goproFade]}
+        data-gopro-keep-ui
+      >
         <ActivityStatus
           disabled={!album?.isActivityEnabled}
           isLiked={activityManager.isLiked}
@@ -621,7 +640,13 @@
   </div>
 
   {#if $slideshowState === SlideshowState.None && showNavigation && !assetViewerManager.isShowEditor && !assetViewerManager.isFaceEditMode && nextAsset}
-    <div class="col-span-1 col-start-4 row-span-full row-start-1 my-auto justify-self-end">
+    <div
+      class={[
+        'col-span-1 col-start-4 row-span-full row-start-1 my-auto justify-self-end transition-opacity duration-500',
+        goproFade,
+      ]}
+      data-gopro-keep-ui
+    >
       <NextAssetAction onNextAsset={() => navigateAsset('next')} />
     </div>
   {/if}

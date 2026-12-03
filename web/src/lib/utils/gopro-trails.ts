@@ -116,6 +116,80 @@ export const getTrailFeatures = (map: GoproTrailMapDto): TrailFeatures => ({
     })),
 });
 
+/** A piece of the progress bar in trail mode: a segment, or a stretch without trail data ("unknown"). */
+export type TrailBarPiece = {
+  start: number;
+  end: number;
+  style: TrailStyle | 'unknown';
+  // percent of the bar
+  left: number;
+  width: number;
+  segment?: GoproTrailSegmentDto;
+};
+
+/**
+The pieces of the progress bar (gopro/PART3.md, step 4.5): each segment in its difficulty colour, unnamed
+ways and time off the trails gray like the gray rows of the list, and the time without GPS before, between or
+after the segments as "unknown".
+*/
+export const getTrailBarPieces = (segments: GoproTrailSegmentDto[], duration: number): TrailBarPiece[] => {
+  if (!(duration > 0)) {
+    return [];
+  }
+  const pieces: TrailBarPiece[] = [];
+  const add = (start: number, end: number, style: TrailBarPiece['style'], segment?: GoproTrailSegmentDto) => {
+    if (end <= start) {
+      return;
+    }
+    pieces.push({
+      start,
+      end,
+      style,
+      left: (start / duration) * 100,
+      width: ((end - start) / duration) * 100,
+      segment,
+    });
+  };
+  let time = 0;
+  for (const segment of segments) {
+    const start = Math.min(Math.max(segment.start, time), duration);
+    const end = Math.min(segment.end, duration);
+    add(time, start, 'unknown');
+    add(start, end, isNamedSegment(segment) ? getTrailStyle(segment.kind, segment.difficulty) : 'none', segment);
+    time = Math.max(time, end);
+  }
+  add(time, duration, 'unknown');
+  return pieces;
+};
+
+/** The piece under a moment of the video, for the hover outline and the trail in the time preview. */
+export const getTrailBarPieceAt = (pieces: TrailBarPiece[], seconds: number) =>
+  pieces.find((piece) => seconds < piece.end) ?? pieces.at(-1);
+
+/**
+The colours of the progress bar. The player is always dark, so these are the dark-map colours, with black
+trails lighter than on the map so they show on the black gradient behind the controls (the `Player` board).
+*/
+const TRAIL_BAR_COLORS: Record<TrailBarPiece['style'], string> = {
+  green: '#3fae6a',
+  blue: '#5b8def',
+  black: '#c4c4c4',
+  'double-black': '#c4c4c4',
+  pro: '#ef4444',
+  lift: '#99a1af',
+  none: '#6a7282',
+  unknown: 'rgb(255 255 255 / 0.2)',
+};
+
+/**
+CSS background of a piece: dashed for lifts, like their line on the map. Double Black is solid and has the colour of
+Black on the progress bar (user, 2026-12-04).
+*/
+export const getTrailBarBackground = (style: TrailBarPiece['style']) => {
+  const color = TRAIL_BAR_COLORS[style];
+  return style === 'lift' ? `repeating-linear-gradient(90deg, ${color} 0 3px, transparent 3px 5px)` : color;
+};
+
 /** The day the trail data is from, for the source line: "2025-09-01" (the server sends midnight UTC). */
 export const getTrailDataDay = (map: GoproTrailMapDto) => map.date.slice(0, 10);
 

@@ -1329,6 +1329,7 @@
   "gopro_track_start": "起點",
   "gopro_track_title": "GoPro 軌跡",
   "gopro_trail_alternatives": "也可能是：{names}",
+  "gopro_trail_bar": "播放列顯示路線",
   "gopro_trail_confidence_low": "低信心",
   "gopro_trail_confidence_medium": "中信心",
   "gopro_trail_jump": "跳到沒有名稱的一段，{detail}",

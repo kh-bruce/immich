@@ -6,6 +6,7 @@ type Sections = Record<GoproSectionKey, boolean>;
 
 const ACTION_MODE_KEY = 'gopro-action-mode';
 const SECTIONS_KEY = 'gopro-sections';
+const TRAIL_BAR_KEY = 'gopro-trail-bar';
 
 const defaultSections = (): Sections => ({ basic: false, track: true, hilight: true, sensor: true });
 
@@ -26,6 +27,14 @@ const write = (key: string, value: unknown) => {
   if (browser) {
     sessionStorage.setItem(key, JSON.stringify(value));
   }
+};
+
+// The trail bar is a viewing preference, kept like Immich's video preferences (loop, autoplay) in the browser.
+const readTrailBar = () => {
+  if (!browser) {
+    return true;
+  }
+  return localStorage.getItem(TRAIL_BAR_KEY) !== 'false';
 };
 
 const readSections = (): Sections => {
@@ -51,6 +60,12 @@ export type GoproPlayer = Pick<
 // While a video plays, the panel follows it about 15 times a second; `timeupdate` alone is only ~4 Hz.
 const FOLLOW_INTERVAL_MS = 66;
 
+/** How long the pointer has to rest before the viewer's buttons and bars fade out in trail mode. */
+export const IMMERSIVE_IDLE_MS = 3000;
+
+/** Elements that keep the viewer's buttons and bars shown while the pointer is on them. */
+export const KEEP_UI_SELECTOR = '[data-gopro-keep-ui]';
+
 class GoproManager {
   #actionMode = $state(read(ACTION_MODE_KEY) === true);
   #sections = $state(readSections());
@@ -59,6 +74,9 @@ class GoproManager {
   #player: GoproPlayer | undefined;
   #playerAssetId = $state<string>();
   #currentTime = $state(0);
+
+  #trailBar = $state(readTrailBar());
+  #uiHidden = $state(false);
 
   /**
   The video viewer calls this for the video it shows; the returned function detaches it again.
@@ -133,6 +151,74 @@ class GoproManager {
     this.#currentTime = player.currentTime;
   }
 
+  /** Whether the progress bar shows the trails of a GoPro video (the player's settings menu). */
+  get trailBar() {
+    return this.#trailBar;
+  }
+
+  set trailBar(value: boolean) {
+    this.#trailBar = value;
+    if (browser) {
+      localStorage.setItem(TRAIL_BAR_KEY, String(value));
+    }
+  }
+
+  /** True while the viewer's buttons and bars are faded out (see `startImmersive`). */
+  get uiHidden() {
+    return this.#uiHidden;
+  }
+
+  /**
+  Trail mode of the player (gopro/PART3.md, step 4.5): while the video plays and nothing moves for a few
+  seconds, the viewer's buttons and bars fade out. Moving the pointer, touching or a key brings them back;
+  they stay while the pointer rests on them. Returns the function that stops it.
+  */
+  startImmersive(player: GoproPlayer) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let onUi = false;
+
+    const show = () => {
+      clearTimeout(timer);
+      this.#uiHidden = false;
+      if (!player.paused && !onUi) {
+        timer = setTimeout(() => (this.#uiHidden = true), IMMERSIVE_IDLE_MS);
+      }
+    };
+    const onActivity = (event: Event) => {
+      if (event.type === 'pointermove' || event.type === 'pointerdown') {
+        onUi = event.target instanceof Element && event.target.closest(KEEP_UI_SELECTOR) !== null;
+      }
+      show();
+    };
+    const onLeave = () => {
+      onUi = false;
+      show();
+    };
+
+    const windowEvents = ['pointermove', 'pointerdown', 'keydown', 'wheel'];
+    const playerEvents = ['play', 'playing', 'pause', 'ended'];
+    for (const event of windowEvents) {
+      addEventListener(event, onActivity, { capture: true, passive: true });
+    }
+    document.documentElement.addEventListener('pointerleave', onLeave);
+    for (const event of playerEvents) {
+      player.addEventListener(event, show);
+    }
+    show();
+
+    return () => {
+      clearTimeout(timer);
+      for (const event of windowEvents) {
+        removeEventListener(event, onActivity, { capture: true });
+      }
+      document.documentElement.removeEventListener('pointerleave', onLeave);
+      for (const event of playerEvents) {
+        player.removeEventListener(event, show);
+      }
+      this.#uiHidden = false;
+    };
+  }
+
   get actionMode() {
     return this.#actionMode;
   }
@@ -167,6 +253,7 @@ class GoproManager {
     if (browser) {
       sessionStorage.removeItem(ACTION_MODE_KEY);
       sessionStorage.removeItem(SECTIONS_KEY);
+      localStorage.removeItem(TRAIL_BAR_KEY);
     }
     this.#actionMode = false;
     this.#sections = defaultSections();
@@ -174,6 +261,8 @@ class GoproManager {
     this.#player = undefined;
     this.#playerAssetId = undefined;
     this.#currentTime = 0;
+    this.#trailBar = true;
+    this.#uiHidden = false;
   }
 }
 

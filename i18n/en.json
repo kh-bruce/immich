@@ -1336,6 +1336,7 @@
   "gopro_track_start": "Start",
   "gopro_track_title": "GoPro track",
   "gopro_trail_alternatives": "Could also be: {names}",
+  "gopro_trail_bar": "Trails on the progress bar",
   "gopro_trail_confidence_low": "Unsure",
   "gopro_trail_confidence_medium": "Likely",
   "gopro_trail_jump": "Jump to an unnamed part, {detail}",

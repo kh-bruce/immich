@@ -3,6 +3,9 @@ import {
   getLegendStyles,
   getSegmentIndexAt,
   getStyleName,
+  getTrailBarBackground,
+  getTrailBarPieceAt,
+  getTrailBarPieces,
   getTrailDataDay,
   getTrailFeatures,
   getTrailLabelAt,
@@ -138,6 +141,46 @@ describe('gopro trail utils', () => {
 
     const short = { ...map, ways: [{ ...map.ways[0], latitude: [50.1], longitude: [-122.95] }] };
     expect(getTrailFeatures(short).features).toEqual([]);
+  });
+
+  it('splits the progress bar into the segments and the time without trails', () => {
+    const pieces = getTrailBarPieces([...segments, off], 102.2);
+
+    // before the first segment there is no GPS yet; the last segment ends after the video
+    expect(pieces.map(({ style }) => style)).toEqual(['unknown', 'blue', 'black', 'blue', 'black', 'green', 'black']);
+    expect(pieces[0]).toMatchObject({ start: 0, end: 0.14 });
+    expect(pieces.at(-1)).toMatchObject({ start: 75.83, end: 102.2 });
+    expect(pieces[1].left).toBeCloseTo((0.14 / 102.2) * 100, 6);
+    expect(pieces[1].width).toBeCloseTo(((8.51 - 0.14) / 102.2) * 100, 6);
+    expect(pieces.reduce((sum, { width }) => sum + width, 0)).toBeCloseTo(100, 6);
+
+    // unnamed ways are gray, like their rows in the list; a gap between segments is "unknown"
+    const gap = { ...unnamed, start: 20, end: 30 };
+    expect(getTrailBarPieces([segments[0], gap], 40).map(({ style }) => style)).toEqual([
+      'unknown',
+      'blue',
+      'unknown',
+      'none',
+      'unknown',
+    ]);
+    expect(getTrailBarPieces(segments, 0)).toEqual([]);
+  });
+
+  it('finds the piece of the progress bar at a moment', () => {
+    const pieces = getTrailBarPieces(segments, 102.2);
+
+    expect(getTrailBarPieceAt(pieces, 0.05)?.style).toBe('unknown');
+    expect(getTrailBarPieceAt(pieces, 40)?.segment?.name).toBe('Naughty Hands');
+    expect(getTrailBarPieceAt(pieces, 8.51)?.segment?.name).toBe('Lower A-Line');
+    expect(getTrailBarPieceAt(pieces, 500)?.segment?.name).toBe('Lower A-Line');
+    expect(getTrailBarPieceAt([], 5)).toBeUndefined();
+  });
+
+  it('draws lifts dashed on the progress bar, Double Black solid like Black', () => {
+    expect(getTrailBarBackground('blue')).toBe('#5b8def');
+    expect(getTrailBarBackground('lift')).toMatch(/^repeating-linear-gradient/);
+    expect(getTrailBarBackground('double-black')).toBe(getTrailBarBackground('black'));
+    expect(getTrailBarBackground('unknown')).toBe('rgb(255 255 255 / 0.2)');
   });
 
   it('gives the day of the trail data without the time', () => {
