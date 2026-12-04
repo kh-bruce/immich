@@ -170,6 +170,7 @@ describe('GoproActionSections', () => {
   test('passes the trails to the track section', async ({ api, settle }) => {
     api.on({ getAssetGoproTrails: () => ({ json: { map: goproTrailMap() } }) });
     const asset = factory.asset({ type: AssetTypeEnum.Video });
+    goproManager.toggleSection('track');
     await show(GoproActionSections, { asset, data: goproData({ trails: goproTrails() }) });
     await settle();
 

@@ -5,12 +5,12 @@ describe('goproManager', () => {
   beforeEach(() => goproManager.reset());
   afterAll(() => goproManager.reset());
 
-  it('starts with Action mode off, basic info collapsed and the other sections open', () => {
+  it('starts with Action mode off and only the HiLight section open', () => {
     expect(goproManager.actionMode).toBe(false);
     expect(goproManager.isOpen('basic')).toBe(false);
-    expect(goproManager.isOpen('track')).toBe(true);
+    expect(goproManager.isOpen('track')).toBe(false);
     expect(goproManager.isOpen('hilight')).toBe(true);
-    expect(goproManager.isOpen('sensor')).toBe(true);
+    expect(goproManager.isOpen('sensor')).toBe(false);
   });
 
   it('keeps Action mode and the sections in session storage only', () => {
@@ -22,9 +22,9 @@ describe('goproManager', () => {
     expect(JSON.parse(sessionStorage.getItem('gopro-action-mode')!)).toBe(true);
     expect(JSON.parse(sessionStorage.getItem('gopro-sections')!)).toEqual({
       basic: true,
-      track: true,
+      track: false,
       hilight: true,
-      sensor: false,
+      sensor: true,
     });
     expect(localStorage.getItem('gopro-action-mode')).toBeNull();
     expect(localStorage.getItem('gopro-sections')).toBeNull();
@@ -95,16 +95,16 @@ describe('goproManager', () => {
     expect(localStorage.getItem('gopro-trail-bar')).toBe('true');
   });
 
-  it('shows every tile on the video until it is turned off, and keeps that in the browser', () => {
-    expect(goproManager.tiles).toEqual({ trail: true, speed: true, altitude: true });
+  it('shows no tile on the video until one is turned on, and keeps that in the browser', () => {
+    expect(goproManager.tiles).toEqual({ trail: false, speed: false, altitude: false });
 
-    goproManager.setTile('speed', false);
-    expect(goproManager.tiles).toEqual({ trail: true, speed: false, altitude: true });
-    expect(JSON.parse(localStorage.getItem('gopro-tiles')!)).toEqual({ trail: true, speed: false, altitude: true });
+    goproManager.setTile('speed', true);
+    expect(goproManager.tiles).toEqual({ trail: false, speed: true, altitude: false });
+    expect(JSON.parse(localStorage.getItem('gopro-tiles')!)).toEqual({ trail: false, speed: true, altitude: false });
 
     goproManager.reset();
     expect(localStorage.getItem('gopro-tiles')).toBeNull();
-    expect(goproManager.tiles.speed).toBe(true);
+    expect(goproManager.tiles.speed).toBe(false);
   });
 
   describe('fading the viewer out in trail mode', () => {

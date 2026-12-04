@@ -24,8 +24,20 @@ const show = async (data: GoproDataDto = withTrails()) => {
 };
 
 describe('GoproVideoTiles', () => {
-  beforeEach(() => goproManager.reset());
+  // The tiles are off by default; these tests turn them all on first.
+  beforeEach(() => {
+    goproManager.reset();
+    goproManager.setTile('trail', true);
+    goproManager.setTile('speed', true);
+    goproManager.setTile('altitude', true);
+  });
   afterAll(() => goproManager.reset());
+
+  it('shows no tile until one is turned on', async () => {
+    goproManager.reset();
+    await show();
+    expect(tiles()).toEqual([]);
+  });
 
   it('shows the trail, the speed and the altitude at the playback position, one under the other', async () => {
     const player = await show();
@@ -137,13 +149,14 @@ describe('GoproPlayerMenuItems', () => {
     await expect.poll(() => goproManager.trailBar).toBe(false);
     await expect.element(item('gopro_trail_bar')).toHaveAttribute('aria-checked', 'false');
 
+    await expect.element(item('gopro_tile_speed')).toHaveAttribute('aria-checked', 'false');
     await userEvent.click(item('gopro_tile_speed'));
-    await expect.poll(() => goproManager.tiles.speed).toBe(false);
-    expect(goproManager.tiles).toEqual({ trail: true, speed: false, altitude: true });
+    await expect.poll(() => goproManager.tiles.speed).toBe(true);
+    expect(goproManager.tiles).toEqual({ trail: false, speed: true, altitude: false });
 
     await userEvent.click(item('gopro_tile_speed'));
     await userEvent.click(item('gopro_trail_bar'));
-    await expect.poll(() => goproManager.tiles.speed).toBe(true);
+    await expect.poll(() => goproManager.tiles.speed).toBe(false);
     await expect.poll(() => goproManager.trailBar).toBe(true);
     menu.remove();
   });
@@ -152,10 +165,10 @@ describe('GoproPlayerMenuItems', () => {
     const menu = await showMenu(withTrails());
 
     goproManager.trailBar = false;
-    goproManager.setTile('altitude', false);
+    goproManager.setTile('altitude', true);
     await expect.element(item('gopro_trail_bar')).toHaveAttribute('aria-checked', 'false');
-    await expect.element(item('gopro_tile_altitude')).toHaveAttribute('aria-checked', 'false');
-    await expect.element(item('gopro_tile_trail')).toHaveAttribute('aria-checked', 'true');
+    await expect.element(item('gopro_tile_altitude')).toHaveAttribute('aria-checked', 'true');
+    await expect.element(item('gopro_tile_trail')).toHaveAttribute('aria-checked', 'false');
     menu.remove();
   });
 });

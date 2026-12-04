@@ -71,9 +71,8 @@
   const current = $derived(getTrackPoint(track, time));
   const played = $derived(getPlayedLine(line, track, time));
   const trailPaint = $derived(getTrailPaint(isDark));
-  const currentLabel = $derived(
-    current ? [getTrailLabelAt($t, trails, time), `${Math.round(current.speed)} km/h`].filter(Boolean).join(' · ') : '',
-  );
+  // Only the trail name: the speed is shown elsewhere (user, 2026-12-04).
+  const currentLabel = $derived(current ? getTrailLabelAt($t, trails, time) : undefined);
   const ALIGN = { start: 'left-0', center: 'left-1/2 -translate-x-1/2', end: 'right-0' };
   const currentAlign = $derived(current ? ALIGN[getLabelAlign(bounds, current.lngLat)] : ALIGN.center);
 
@@ -139,32 +138,23 @@
       </GeoJSON>
 
       <Marker lngLat={line[0]} interactive={false} zIndex={1}>
-        <span class="relative block size-3.5 rounded-full border-3 border-primary bg-light-50">
-          <span
-            class="absolute top-1/2 right-full mr-1.5 -translate-y-1/2 {label} border-primary-200 bg-primary-50 px-1.5 text-primary-900"
-          >
-            {$t('gopro_track_start')}
-          </span>
-        </span>
+        <!-- Start and end are told apart by their shapes; no text labels (user, 2026-12-04). -->
+        <span class="block size-3.5 rounded-full border-3 border-primary bg-light-50"></span>
       </Marker>
       <Marker lngLat={line.at(-1) ?? line[0]} interactive={false} zIndex={1}>
-        <span class="relative block size-3.5 rounded-[3px] border-3 border-light-50 bg-dark">
-          <span
-            class="absolute top-1/2 left-full ml-1.5 -translate-y-1/2 {label} border-light-300 bg-light-100 px-1.5 text-dark"
-          >
-            {$t('gopro_track_end')}
-          </span>
-        </span>
+        <span class="block size-3.5 rounded-[3px] border-3 border-light-50 bg-dark"></span>
       </Marker>
       {#if current}
         <Marker lngLat={current.lngLat} interactive={false} zIndex={2}>
           <span class="relative block size-4.5 rounded-full border-4 border-primary bg-white shadow-md">
-            <span
-              class="absolute bottom-full mb-1.5 {currentAlign} {label} border-light-300 bg-light-100/95 px-2 py-px text-dark tabular-nums"
-              data-gopro-track-speed
-            >
-              {currentLabel}
-            </span>
+            {#if currentLabel}
+              <span
+                class="absolute bottom-full mb-1.5 {currentAlign} {label} border-light-300 bg-light-100/95 px-2 py-px text-dark"
+                data-gopro-track-label
+              >
+                {currentLabel}
+              </span>
+            {/if}
           </span>
         </Marker>
       {/if}

@@ -5,7 +5,7 @@
   import { getTrackSummary } from '#lib/utils/gopro.ts';
   import { AssetTypeEnum, type AssetResponseDto } from '@immich/sdk';
   import { Button, Text } from '@immich/ui';
-  import { mdiFlash } from '@mdi/js';
+  import { mdiRunFast } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
@@ -38,7 +38,7 @@
       <Button
         fullWidth
         shape="semi-round"
-        leadingIcon={mdiFlash}
+        leadingIcon={mdiRunFast}
         onclick={() => goproManager.toggleActionMode({ keepFocus: true })}
       >
         {$t('gopro_open_action_mode')}

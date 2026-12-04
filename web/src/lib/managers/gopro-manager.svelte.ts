@@ -16,8 +16,10 @@ const SECTIONS_KEY = 'gopro-sections';
 const TRAIL_BAR_KEY = 'gopro-trail-bar';
 const TILES_KEY = 'gopro-tiles';
 
-const defaultSections = (): Sections => ({ basic: false, track: true, hilight: true, sensor: true });
-const defaultTiles = (): Tiles => ({ trail: true, speed: true, altitude: true });
+// Only HiLight starts open (user, 2026-12-04).
+const defaultSections = (): Sections => ({ basic: false, track: false, hilight: true, sensor: false });
+// Off until turned on in the player's settings menu (user, 2026-12-04).
+const defaultTiles = (): Tiles => ({ trail: false, speed: false, altitude: false });
 
 // Action mode and the collapsed sections only last for the browser session (gopro/SPEC.md, section 3).
 const read = (key: string): unknown => {
@@ -46,7 +48,7 @@ const readTrailBar = () => {
   return localStorage.getItem(TRAIL_BAR_KEY) !== 'false';
 };
 
-// The tiles on the video are viewing preferences too; each one is on until it is turned off.
+// The tiles on the video are viewing preferences too; each one is off until it is turned on.
 const readTiles = (): Tiles => {
   const tiles = defaultTiles();
   if (!browser) {

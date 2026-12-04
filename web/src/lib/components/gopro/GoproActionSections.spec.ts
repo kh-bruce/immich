@@ -22,14 +22,22 @@ describe('GoproActionSections', () => {
   });
   afterAll(() => goproManager.reset());
 
-  it('shows the four sections, with basic info collapsed', async () => {
+  it('shows the four sections, with only HiLight open', async () => {
     await render(GoproActionSections, { asset, data: goproData() });
 
-    await expect.element(page.getByText('gopro_action_mode_sticky')).toBeVisible();
     await expect.element(header('gopro_section_basic')).toHaveAttribute('aria-expanded', 'false');
-    await expect.element(header('gopro_section_track')).toHaveAttribute('aria-expanded', 'true');
     await expect.element(header('gopro_section_hilight')).toHaveAttribute('aria-expanded', 'true');
-    await expect.element(header('gopro_section_sensor')).toHaveAttribute('aria-expanded', 'true');
+    await expect.element(header('gopro_section_track')).toHaveAttribute('aria-expanded', 'false');
+    await expect.element(header('gopro_section_sensor')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('puts HiLight above the track', async () => {
+    const { container } = await render(GoproActionSections, { asset, data: goproData() });
+
+    const keys = [...container.querySelectorAll('[data-gopro-section]')].map((section) =>
+      section.getAttribute('data-gopro-section'),
+    );
+    expect(keys).toEqual(['basic', 'hilight', 'track', 'sensor']);
   });
 
   it('summarises each section in its header', async () => {
@@ -54,6 +62,7 @@ describe('GoproActionSections', () => {
   });
 
   it('shows the track figures and the elevation profile in the track section', async () => {
+    goproManager.toggleSection('track');
     await render(GoproActionSections, { asset, data: goproData() });
 
     await expect.element(page.getByText('gopro_track_distance')).toBeVisible();
@@ -75,9 +84,9 @@ describe('GoproActionSections', () => {
   it('collapses and expands a section', async () => {
     await render(GoproActionSections, { asset, data: goproData() });
 
-    await userEvent.click(header('gopro_section_track'));
-    await expect.element(header('gopro_section_track')).toHaveAttribute('aria-expanded', 'false');
-    expect(goproManager.isOpen('track')).toBe(false);
+    await userEvent.click(header('gopro_section_hilight'));
+    await expect.element(header('gopro_section_hilight')).toHaveAttribute('aria-expanded', 'false');
+    expect(goproManager.isOpen('hilight')).toBe(false);
 
     await userEvent.click(header('gopro_section_basic'));
     await expect.element(header('gopro_section_basic')).toHaveAttribute('aria-expanded', 'true');

@@ -131,6 +131,7 @@ describe('sensor section in Action mode', () => {
   });
 
   it('shows the live readings for a video with sensor data', async () => {
+    goproManager.toggleSection('sensor');
     await render(GoproActionSections, { asset, data: goproData() });
     await expect.element(page.getByText('gopro_sensor_other')).toBeVisible();
   });

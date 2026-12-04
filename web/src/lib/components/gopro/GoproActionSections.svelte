@@ -7,8 +7,7 @@
   import { getBasicInfo, getBasicSummary } from '#lib/utils/gopro-basic-info.ts';
   import { HILIGHT_COLOR, getEventCounts, getTrackSummary } from '#lib/utils/gopro.ts';
   import type { AssetResponseDto, GoproDataDto } from '@immich/sdk';
-  import { Icon } from '@immich/ui';
-  import { mdiBookmark, mdiCamera, mdiFlash, mdiMapMarkerPath, mdiPulse } from '@mdi/js';
+  import { mdiBookmark, mdiCamera, mdiMapMarkerPath, mdiPulse } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
   interface Props {
@@ -31,16 +30,19 @@
   });
 </script>
 
-<div
-  class="mx-4 mt-5 mb-2 flex items-center gap-2 rounded-xl border border-primary-200 bg-primary-50 px-3 py-2 text-sm text-primary-900"
->
-  <Icon icon={mdiFlash} size="18" class="shrink-0 text-primary" />
-  <span class="shrink-0 font-medium">{$t('gopro_action_mode')}</span>
-  <span class="min-w-0 text-xs text-muted">{$t('gopro_action_mode_sticky')}</span>
-</div>
-
 <GoproSection key="basic" icon={mdiCamera} title={$t('gopro_section_basic')} summary={getBasicSummary($t, data, asset)}>
   <GoproBasicInfo groups={getBasicInfo($t, data, asset)} />
+</GoproSection>
+
+<!-- HiLight sits above the track (user, 2026-12-04). -->
+<GoproSection
+  key="hilight"
+  icon={mdiBookmark}
+  iconColor={HILIGHT_COLOR}
+  title={$t('gopro_section_hilight')}
+  summary={$t('gopro_hilight_count', { values: { count: data.hilights.length } })}
+>
+  <GoproHilightList assetId={asset.id} {data} />
 </GoproSection>
 
 {#if data.track && data.gps}
@@ -55,16 +57,6 @@
     summary={$t('gopro_no_gps_track')}
   />
 {/if}
-
-<GoproSection
-  key="hilight"
-  icon={mdiBookmark}
-  iconColor={HILIGHT_COLOR}
-  title={$t('gopro_section_hilight')}
-  summary={$t('gopro_hilight_count', { values: { count: data.hilights.length } })}
->
-  <GoproHilightList assetId={asset.id} {data} />
-</GoproSection>
 
 <!-- Time-lapse videos have no live readings: a second of video is more than a second of riding. -->
 {#if data.series && !data.timeLapse}

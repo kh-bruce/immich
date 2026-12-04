@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goproManager } from '#lib/managers/gopro-manager.svelte.ts';
   import { IconButton } from '@immich/ui';
-  import { mdiFlash } from '@mdi/js';
+  import { mdiRunFast } from '@mdi/js';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
 
@@ -19,7 +19,7 @@
 
 <span class="ms-auto" bind:this={container}>
   <IconButton
-    icon={mdiFlash}
+    icon={mdiRunFast}
     shape="round"
     color={on ? 'primary' : 'secondary'}
     variant={on ? 'filled' : 'ghost'}
