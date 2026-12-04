@@ -1,6 +1,6 @@
 # GoPro fork notes
 
-This is a fork of Immich v3.4.2 on branch `gopro`, adding GoPro features.
+This is our GoPro fork of Immich v3.4.2 (branch `gopro`), version **v1.0.0** (git tag `v1.0.0`). It adds GoPro features: HiLight, GPS track, trail matching, Action mode and search filters.
 
 - **Spec:** read `gopro/SPEC.md` first. It describes what the features do, and the user reviews it.
 - **Language:** reply to the user in Traditional Chinese.
