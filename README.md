@@ -51,6 +51,32 @@
 > [!NOTE]
 > You can find the main documentation, including installation guides, at https://immich.app/.
 
+## GoPro fork
+
+This is an unofficial fork of [Immich](https://github.com/immich-app/immich) v3.4.2 (branch `gopro`, tag `v1.0.0`). It reads the telemetry that GoPro cameras store in their videos and shows it in the web app. It is not affiliated with Immich or GoPro.
+
+| Feature        | What it does                                                                                                                                              |
+| :------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HiLight        | Reads the HiLight tags from the video, both the ones set on the camera and the ones added in the Quik app, and jumps to them.                               |
+| GPS track      | Shows the video's GPS path on a map in the info panel.                                                                                                     |
+| Action mode    | A switch in the info panel. It shows the camera settings, the track with distance, descent, speed and an altitude profile, and live values during playback. |
+| Sensor events  | Detects jumps (Air), impacts, loud moments and likely crashes from the motion sensor and audio data, and jumps to them.                                    |
+| Trail matching | Matches the GPS track to the trails in Whistler, by difficulty, and shows the current trail on the map, on the player's progress bar and on the video.           |
+| Search         | Adds a GoPro filter to search: has HiLights, has a GPS track, minimum top speed, distance and descent, and videos with a crash, air time, impact or noise. |
+
+Things to know:
+
+- The features are in the server and the web app only. The mobile app is unchanged.
+- Only videos with GoPro telemetry get these features. Photos and videos from other cameras work as in Immich.
+- Trail matching covers Whistler only. Videos from other places still get the track, HiLights and sensor events.
+- It was developed and tested with HERO9 Black footage. Other models are untested.
+- There is no prebuilt Docker image. Build it from this branch.
+- Videos that were already in the library get their GoPro data after you run the "Extract metadata" job for all assets.
+
+The full description is in [`gopro/SPEC.md`](gopro/SPEC.md) (Traditional Chinese).
+
+Trail data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License. It is a fixed snapshot from 2025-09-01.
+
 ## Links
 
 - [Documentation](https://docs.immich.app/)
