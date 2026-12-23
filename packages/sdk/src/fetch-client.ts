@@ -1459,7 +1459,7 @@ export type GoproEventsDto = {
     /** Suspected crashes */
     crashes: GoproCrashDto[];
     impacts: GoproImpactDto[];
-    /** The loudest moments */
+    /** The loud moments (audio peak of -2 dBFS or more), at least 4 seconds apart */
     loud: GoproLoudDto[];
 };
 export type GoproGpsSummaryDto = {

@@ -83,8 +83,8 @@ const makeGravity = (seconds: number, degrees: (t: number) => number): GoproSamp
   return samples;
 };
 
-const clockEachSecond = (seconds: number) =>
-  Array.from({ length: seconds }, (_, t) => ({ t, utc: START + t * 1000, fix: 3 }));
+const clockEachSecond = (seconds: number, start = START) =>
+  Array.from({ length: seconds }, (_, t) => ({ t, utc: start + t * 1000, fix: 3 }));
 
 const FRAME_SECONDS = 1001 / 30_000;
 
@@ -212,6 +212,16 @@ describe('deriveGopro', () => {
   it('should have no trails without a track or without the trail network', () => {
     expect(deriveGopro(makeRaw({ duration: 20 }), network).trails).toBeNull();
     expect(deriveGopro(makeRaw({ duration: 20, gps: makeGps(20) })).trails).toBeNull();
+  });
+
+  it.each([
+    { time: '2025-05-20T20:00:00Z', matched: true },
+    { time: '2024-10-12T20:00:00Z', matched: true },
+    { time: '2024-11-02T20:00:00Z', matched: false },
+    { time: '2025-04-17T23:15:00Z', matched: false },
+  ])('should match trails only in the months without snow ($time)', ({ time, matched }) => {
+    const raw = makeRaw({ duration: 20, gps: makeGps(20), gpsTimes: clockEachSecond(20, Date.parse(time)) });
+    expect(deriveGopro(raw, network).trails !== null).toBe(matched);
   });
 
   it('should have no trails for a track away from every trail', () => {
@@ -422,11 +432,11 @@ describe('deriveGopro', () => {
     expect(result.events.crashes).toEqual([]);
   });
 
-  it('should pick the loudest moments, at least four seconds apart', () => {
+  it('should find every moment that reaches the loud limit, at least four seconds apart', () => {
     const audioLevel: GoproSample[] = [];
     for (let index = 0; index < 300; index++) {
       const t = index / 10;
-      const peaks: Record<number, number> = { 30: -2, 45: -3, 100: -4, 160: -5, 220: -6, 280: -7 };
+      const peaks: Record<number, number> = { 30: -1, 45: -1.5, 100: -2.04, 160: -2.06, 220: -7, 280: 0 };
       audioLevel.push({ t, v: [-30, peaks[index] ?? -20] });
     }
 
@@ -434,14 +444,13 @@ describe('deriveGopro', () => {
 
     // 4.5 s is within four seconds of the louder 3.0 s
     expect(result.events.loud).toEqual([
-      { t: 3, db: -2 },
-      { t: 10, db: -4 },
-      { t: 16, db: -5 },
-      { t: 22, db: -6 },
-      { t: 28, db: -7 },
+      { t: 3, db: -1 },
+      // -2.04 shows as -2.0 and counts, -2.06 does not
+      { t: 10, db: -2 },
+      { t: 28, db: 0 },
     ]);
-    expect(result.stats.audioPeak).toBe(-2);
-    expect(result.series!.audioPeak[3]).toBe(-2);
+    expect(result.stats.audioPeak).toBe(0);
+    expect(result.series!.audioPeak[3]).toBe(-1);
     expect(result.series!.audioRms[3]).toBe(-30);
   });
 

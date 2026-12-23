@@ -2,9 +2,8 @@ import { DummyDriver, Kysely, PostgresAdapter, PostgresIntrospector, PostgresQue
 import { describe, expect, it } from 'vitest';
 import { DB } from 'src/schema/index.js';
 import { searchAssetBuilderLegacy } from 'src/utils/database.js';
-import { deriveGopro } from 'src/utils/gopro/derive.js';
+import { GOPRO_LOUD_DBFS, deriveGopro } from 'src/utils/gopro/derive.js';
 import {
-  GOPRO_LOUD_DBFS,
   SearchGoproOptions,
   getGoproSearchColumns,
   hasGoproConditions,

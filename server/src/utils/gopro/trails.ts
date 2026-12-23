@@ -82,6 +82,9 @@ const MEDIUM_CONFIDENCE = { offset: 18, share: 0.6 };
 // the road or path beside it.
 const CLOSER_WAY = { metres: 5, share: 0.5 };
 
+// November to April there is snow on the trails, so a track that runs along one is on skis or a snowboard
+const SNOW_MONTHS = new Set([11, 12, 1, 2, 3, 4]);
+
 const GRID_METRES = 100;
 const METRES_PER_DEGREE_LATITUDE = 110_540;
 const METRES_PER_DEGREE_LONGITUDE = 111_320;
@@ -101,6 +104,9 @@ const round = (value: number, digits: number) => {
 // Math.hypot is half as fast in Node, and this runs for every piece of every way near every point
 // eslint-disable-next-line unicorn/prefer-modern-math-apis
 const length = (x: number, y: number) => Math.sqrt(x * x + y * y);
+
+/** Whether the trails can be ridden at a moment, in epoch milliseconds. */
+export const isBikeSeason = (time: number) => !SNOW_MONTHS.has(new Date(time).getUTCMonth() + 1);
 
 /** Distance from `p` to the piece of a way from `a` to `b`, and the direction of that piece. */
 const distanceToPiece = (p: Xy, a: Xy, b: Xy) => {

@@ -94,7 +94,9 @@ const GoproEventsSchema = z
   .object({
     airtime: z.array(GoproAirtimeSchema),
     impacts: z.array(GoproImpactSchema),
-    loud: z.array(GoproLoudSchema).describe('The loudest moments'),
+    loud: z
+      .array(GoproLoudSchema)
+      .describe('The loud moments (audio peak of -2 dBFS or more), at least 4 seconds apart'),
     crashes: z.array(GoproCrashSchema).describe('Suspected crashes'),
   })
   .meta({ id: 'GoproEventsDto' });

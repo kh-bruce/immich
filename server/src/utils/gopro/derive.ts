@@ -1,5 +1,5 @@
 import { GoproGpsPoint, GoproRaw, GoproSample } from 'src/utils/gopro/reader.js';
-import { GoproTrailSegment, TrailNetwork, matchTrails } from 'src/utils/gopro/trails.js';
+import { GoproTrailSegment, TrailNetwork, isBikeSeason, matchTrails } from 'src/utils/gopro/trails.js';
 
 // Turns the raw readings of a video into what Immich stores and shows:
 // HiLights, a cleaned GPS track with its summary, per-second sensor values and sensor events.
@@ -65,7 +65,7 @@ export type GoproEvents = {
   // `t` is the take-off time in seconds
   airtime: { t: number; duration: number }[];
   impacts: { t: number; g: number }[];
-  // the loudest moments, in dBFS
+  // the moments that reach GOPRO_LOUD_DBFS, in dBFS
   loud: { t: number; db: number }[];
   // impacts that look like a fall; `g` is the biggest hit of the crash and `speedBefore` is in m/s
   crashes: { t: number; g: number; speedBefore: number }[];
@@ -100,7 +100,7 @@ export type GoproData = {
   series: GoproSeries | null;
   events: GoproEvents;
   stats: GoproStats;
-  // the trails and lifts along the track; null without a track, or when it is outside the area of the trail data
+  // the trails and lifts along the track; null without a track, outside the area of the trail data, and in winter
   trails: GoproTrailSegment[] | null;
 };
 
@@ -136,9 +136,9 @@ const AIRTIME_MAX_G = 0.45;
 const AIRTIME_MIN_SECONDS = 0.2;
 const IMPACT_MIN_G = 4.5;
 const IMPACT_MIN_GAP_SECONDS = 1.5;
-const LOUD_COUNT = 5;
+// A moment is loud when it gets this close to the top of the recording range. The search uses the same limit.
+export const GOPRO_LOUD_DBFS = -2;
 const LOUD_MIN_GAP_SECONDS = 4;
-const AUDIO_SILENCE_DB = -100;
 
 // A suspected crash is an impact while moving, after which the rider stays nearly stopped, with a sign of a fall:
 // either the impact is big, or the camera is thrown out of its usual position.
@@ -442,14 +442,12 @@ const findImpacts = (times: number[], g: number[]) => {
 const findLoud = (audio: GoproSample[]) => {
   const loud: GoproEvents['loud'] = [];
   const byLevel = audio
-    .filter((sample) => sample.v.length > 1 && sample.v[1] > AUDIO_SILENCE_DB)
+    // compare what will be shown, like the peak of the video that the search looks at
+    .filter((sample) => sample.v.length > 1 && round(sample.v[1], 1) >= GOPRO_LOUD_DBFS)
     .toSorted((a, b) => b.v[1] - a.v[1] || b.t - a.t);
   for (const sample of byLevel) {
     if (loud.every((item) => Math.abs(item.t - sample.t) > LOUD_MIN_GAP_SECONDS)) {
       loud.push({ t: sample.t, db: sample.v[1] });
-    }
-    if (loud.length >= LOUD_COUNT) {
-      break;
     }
   }
   return loud.map((item) => ({ t: round(item.t, 1), db: round(item.db, 1) })).toSorted((a, b) => a.t - b.t);
@@ -574,6 +572,7 @@ export function deriveGopro(raw: GoproRaw, trails?: TrailNetwork): GoproData {
   const audioPeaks = audioPeak.filter((value) => value !== null);
 
   const lean = getLean(gravity, seconds);
+  const gpsTime = getGpsTime(clock, duration, timeScale);
 
   const hasSensors = accl.length > 0 || gravity.length > 0 || audio.length > 0;
   const series: GoproSeries | null = hasSensors
@@ -602,7 +601,7 @@ export function deriveGopro(raw: GoproRaw, trails?: TrailNetwork): GoproData {
     },
     settings: raw.settings,
     hilights: mergeHilights(raw.hilights, duration),
-    gpsTime: getGpsTime(clock, duration, timeScale),
+    gpsTime,
     gps: track ? getGpsSummary(track, timeScale) : null,
     track: storedTrack,
     series,
@@ -622,6 +621,9 @@ export function deriveGopro(raw: GoproRaw, trails?: TrailNetwork): GoproData {
       airtimeLongest: Math.max(0, ...airtime.map((item) => item.duration)),
       audioPeak: audioPeaks.length > 0 ? maxOf(audioPeaks) : null,
     },
-    trails: storedTrack && trails ? matchTrails(trails, storedTrack, timeScale) : null,
+    trails:
+      storedTrack && trails && (!gpsTime || isBikeSeason(gpsTime.start))
+        ? matchTrails(trails, storedTrack, timeScale)
+        : null,
   };
 }

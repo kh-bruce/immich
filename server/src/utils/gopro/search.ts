@@ -1,9 +1,6 @@
 import { sql, type SelectQueryBuilder } from 'kysely';
 import type { DB } from 'src/schema/index.js';
-import type { GoproData } from 'src/utils/gopro/derive.js';
-
-// A video is loud when its loudest moment is this close to the top of the recording range.
-export const GOPRO_LOUD_DBFS = -2;
+import { GOPRO_LOUD_DBFS, type GoproData } from 'src/utils/gopro/derive.js';
 
 /** The GoPro conditions of a search. Each one also limits the results to GoPro videos. */
 export interface SearchGoproOptions {
