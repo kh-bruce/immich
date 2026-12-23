@@ -12,7 +12,13 @@ services:
   immich-server:
     container_name: gopro_server
     volumes:
-      - <home>/Downloads/quikdownloads:/mnt/quikdownloads:ro
+      # the test media, in the home folder of whoever runs this; set GOPRO_MEDIA for another place
+      - type: bind
+        source: ${GOPRO_MEDIA:-${USERPROFILE:-${HOME}}/Downloads/quikdownloads}
+        target: /mnt/quikdownloads
+        read_only: true
+        bind:
+          create_host_path: false
   database:
     container_name: gopro_postgres
     volumes: !override
