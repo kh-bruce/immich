@@ -59,6 +59,9 @@
   );
   let previousId: string | undefined = $state();
   let hasGoproTrack = $state(false);
+  // the server does not give the GoPro data to a shared link
+  const goproAllowed = $derived(!authManager.isSharedLink);
+  const isActionMode = $derived(goproAllowed && goproManager.actionMode);
   let previousRoute = $derived(currentAlbum?.id ? Route.viewAlbum(currentAlbum) : Route.photos());
 
   const albumsQuery = createQuery(() => ({
@@ -108,10 +111,8 @@
   });
 </script>
 
-{#if goproManager.actionMode && !assetViewerManager.isEditFacesPanelOpen}
-  <GoproDetailPanel {asset} />
-{:else if !assetViewerManager.isEditFacesPanelOpen}
-  <section class="relative p-2">
+{#if !assetViewerManager.isEditFacesPanelOpen}
+  <section class="relative px-2 pt-2">
     <div class="flex place-items-center gap-2">
       <IconButton
         icon={mdiClose}
@@ -122,9 +123,17 @@
         variant="ghost"
       />
       <p class="text-lg text-immich-fg dark:text-immich-dark-fg">{$t('info')}</p>
-      <GoproActionToggle />
+      {#if goproAllowed}
+        <GoproActionToggle />
+      {/if}
     </div>
+  </section>
+{/if}
 
+{#if isActionMode && !assetViewerManager.isEditFacesPanelOpen}
+  <GoproDetailPanel {asset} />
+{:else if !assetViewerManager.isEditFacesPanelOpen}
+  <section class="relative px-2 pb-2">
     {#if asset.isOffline}
       <section class="p-4">
         <div role="alert">
@@ -190,7 +199,7 @@
             </p>
           {/if}
           {#if (asset.exifInfo?.exifImageHeight && asset.exifInfo.exifImageWidth) || asset.exifInfo?.fileSizeInByte}
-            <div class="flex gap-2 text-sm">
+            <div class="flex flex-wrap gap-x-2 text-sm whitespace-nowrap">
               {#if asset.exifInfo?.exifImageHeight && asset.exifInfo.exifImageWidth}
                 {#if getMegapixel(asset.exifInfo.exifImageHeight, asset.exifInfo.exifImageWidth)}
                   <p>
@@ -279,7 +288,9 @@
     </div>
   </section>
 
-  <GoproTrackPanel {asset} onTrackChange={(value) => (hasGoproTrack = value)} />
+  {#if goproAllowed}
+    <GoproTrackPanel {asset} onTrackChange={(value) => (hasGoproTrack = value)} />
+  {/if}
   {#if latlng && publicConfig.map.enabled && !hasGoproTrack}
     <div class="h-90">
       {#await import('#lib/components/shared-components/map/Map.svelte')}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import GoproAirIcon from '#lib/components/gopro/GoproAirIcon.svelte';
+  import GoproEventIcon from '#lib/components/gopro/GoproEventIcon.svelte';
   import GoproSearchSlider from '#lib/components/gopro/GoproSearchSlider.svelte';
   import SearchButton from '#lib/components/shared-components/search-bar/SearchButton.svelte';
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
@@ -17,10 +17,9 @@
     getStatisticsDto,
     type GoproCountKey,
   } from '#lib/utils/gopro-search.ts';
-  import { EVENT_COLORS } from '#lib/utils/gopro-sensors.ts';
   import { HILIGHT_COLOR } from '#lib/utils/gopro.ts';
   import { Icon, Text } from '@immich/ui';
-  import { mdiBookmark, mdiFlash, mdiShieldAlert, mdiVolumeHigh } from '@mdi/js';
+  import { mdiBookmark } from '@mdi/js';
   import { createQuery, keepPreviousData } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -29,6 +28,8 @@
   // HiLight and GPS track, the four events of 「影片裡有」 with the sliders of air and impact, and the minimum top
   // speed, distance and descent. The counts follow every change, so it shows how many videos are left before
   // searching.
+
+  const COUNT_DELAY_MS = 250;
 
   const gopro = $derived(searchManager.filter.gopro);
 
@@ -48,10 +49,20 @@
   // `undefined` when the search cannot be counted, e.g. a smart search.
   const base = $derived(getStatisticsDto(searchManager.getQuery()));
   const dtos = $derived(base ? getGoproCountDtos(base, gopro) : undefined);
+
+  // The server counts once the conditions rest for a moment, not at every step of a slider.
+  // svelte-ignore state_referenced_locally
+  let countedDtos = $state.raw(dtos);
+  $effect(() => {
+    const next = dtos;
+    const timer = setTimeout(() => (countedDtos = next), COUNT_DELAY_MS);
+    return () => clearTimeout(timer);
+  });
+
   const createCount = (key: GoproCountKey) =>
     createQuery(() => ({
-      ...getSearchStatisticsQuery(dtos?.[key] ?? {}),
-      enabled: !!dtos,
+      ...getSearchStatisticsQuery(countedDtos?.[key] ?? {}),
+      enabled: !!countedDtos,
       // the old number stays while a slider moves, so the numbers change without blinking
       placeholderData: keepPreviousData,
     }));
@@ -65,8 +76,6 @@
   };
   const getCount = (key: GoproCountKey) => (base ? counts[key].data : undefined);
   const total = $derived(getCount('total'));
-
-  const EVENT_ICONS = { crash: mdiShieldAlert, impact: mdiFlash, loud: mdiVolumeHigh };
 
   const anyText = $derived($t('gopro_search_any'));
 </script>
@@ -134,11 +143,7 @@
         onclick={() => (gopro.events[kind] = !gopro.events[kind])}
       >
         <span class="flex items-center gap-1.5">
-          {#if kind === 'airtime'}
-            <GoproAirIcon class="size-4 {EVENT_COLORS[kind].icon}" />
-          {:else}
-            <Icon icon={EVENT_ICONS[kind]} size="16" class="shrink-0 {EVENT_COLORS[kind].icon}" />
-          {/if}
+          <GoproEventIcon {kind} size={16} />
           {$t(`gopro_sensor_kind_${kind}`)}
           {@render count(kind)}
         </span>

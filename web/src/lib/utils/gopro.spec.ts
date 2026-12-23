@@ -44,7 +44,7 @@ describe('gopro utils', () => {
   });
 
   it('counts the events', () => {
-    expect(getEventCounts(goproData())).toEqual({ airtime: 5, impacts: 4, loud: 5 });
+    expect(getEventCounts(goproData())).toEqual({ airtime: 5, impacts: 4, loud: 5, crashes: 0 });
   });
 
   it('interpolates a series and holds its ends', () => {

@@ -1,11 +1,13 @@
 <script lang="ts">
   import GoproEventTile from '#lib/components/gopro/GoproEventTile.svelte';
+  import GoproEventTimeline from '#lib/components/gopro/GoproEventTimeline.svelte';
   import GoproSensorGauges from '#lib/components/gopro/GoproSensorGauges.svelte';
   import GoproSensorOther from '#lib/components/gopro/GoproSensorOther.svelte';
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import { goproManager } from '#lib/managers/gopro-manager.svelte.ts';
   import {
     EVENT_COLORS,
+    EVENT_KINDS,
     EVENT_LEAD_SECONDS,
     formatAgo,
     formatDb,
@@ -13,15 +15,16 @@
     getEventLine,
     getEventLists,
     getNeighbours,
+    getNextEvent,
     type GoproEvent,
+    type GoproEventKind,
   } from '#lib/utils/gopro-sensors.ts';
   import { formatClock } from '#lib/utils/gopro.ts';
   import type { GoproDataDto, GoproSeriesDto } from '@immich/sdk';
-  import { mdiFlash, mdiShieldAlert, mdiVolumeHigh } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
   // The body of the sensor events section in Action mode, layout A "live gauges" (gopro/SPEC.md, section 3).
-  // Everything follows the video; the numbered buttons and the previous/next rows jump to an event.
+  // Everything follows the video; the tiles, the marks on the timeline and the previous/next rows jump to an event.
 
   interface Props {
     assetId: string;
@@ -34,12 +37,16 @@
   const time = $derived(goproManager.getTime(assetId) ?? 0);
   const lists = $derived(getEventLists(data));
 
-  // The time of the event last jumped to; see getNeighbours.
-  let jumpedTo = $state<number>();
-  const neighbours = $derived(getNeighbours(lists, time, jumpedTo));
+  // The event last jumped to; see getNextEvent.
+  let jumpedTo = $state.raw<GoproEvent>();
+  const neighbours = $derived(getNeighbours(lists, time, jumpedTo?.t));
+
+  // A tile stays with its own kind, and only a jump to that kind moves it on.
+  const getTarget = (kind: GoproEventKind) =>
+    getNextEvent(lists[kind], time, jumpedTo?.kind === kind ? jumpedTo.t : undefined);
 
   const jump = (event: GoproEvent) => {
-    jumpedTo = event.t;
+    jumpedTo = event;
     goproManager.seek(assetId, event.t - EVENT_LEAD_SECONDS);
   };
 
@@ -71,39 +78,44 @@
   <div class="mt-3.5 grid grid-cols-2 gap-x-2 gap-y-3.5">
     <GoproEventTile
       kind="airtime"
-      title={$t('gopro_sensor_airtime')}
+      title={$t('gopro_sensor_kind_airtime')}
       events={lists.airtime}
       {time}
-      summary={$t('gopro_sensor_airtime_total', { values: { seconds: data.stats.airtimeTotal.toFixed(2) } })}
+      summary={$t('gopro_sensor_max_airtime', { values: { seconds: maxOf(lists.airtime).toFixed(2) } })}
+      target={getTarget('airtime')}
       onJump={jump}
     />
     <GoproEventTile
       kind="impact"
-      icon={mdiFlash}
       title={$t('gopro_sensor_impacts')}
       events={lists.impact}
       {time}
       summary={$t('gopro_sensor_max_g', { values: { g: maxOf(lists.impact).toFixed(1) } })}
+      target={getTarget('impact')}
       onJump={jump}
     />
     <GoproEventTile
       kind="loud"
-      icon={mdiVolumeHigh}
       title={$t('gopro_sensor_loud')}
       events={lists.loud}
       {time}
       summary={$t('gopro_sensor_max_db', { values: { db: formatDb(maxOf(lists.loud)) } })}
+      target={getTarget('loud')}
       onJump={jump}
     />
     <GoproEventTile
       kind="crash"
-      icon={mdiShieldAlert}
-      title={$t('gopro_sensor_crashes')}
+      title={$t('gopro_sensor_kind_crash')}
       events={lists.crash}
       {time}
+      target={getTarget('crash')}
       onJump={jump}
     />
   </div>
+
+  {#if EVENT_KINDS.some((kind) => lists[kind].length > 0)}
+    <GoproEventTimeline {lists} {time} duration={data.duration} onJump={jump} />
+  {/if}
 
   <div class="mt-3 border-t border-light-200 pt-2">
     {#each rows as row, index (index)}

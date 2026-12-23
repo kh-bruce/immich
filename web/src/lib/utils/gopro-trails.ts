@@ -8,7 +8,7 @@ import {
   type GoproTrailSegmentDto,
 } from '@immich/sdk';
 import type { FeatureCollection, LineString } from 'geojson';
-import type { MessageFormatter } from 'svelte-i18n';
+import type { MessageFormatter, Translations } from 'svelte-i18n';
 
 // The trails a GoPro video went along (gopro/SPEC.md, section 4; gopro/PART3.md, step 4). The server
 // matches the track to the trails; this file turns its segments into rows, labels and map lines.
@@ -26,6 +26,25 @@ const DIFFICULTY_NAMES: Record<GoproTrailDifficulty, string> = {
   [GoproTrailDifficulty.Black]: 'Black',
   [GoproTrailDifficulty.DoubleBlack]: 'Double Black',
   [GoproTrailDifficulty.Pro]: 'Pro Line',
+};
+
+/**
+The label of a match that is not sure; a sure one has none (user, 2026-12-04). `chip` is for the trail list, where
+Immich's warning and danger scales turn over in dark mode; `onVideo` is for the bubble on the video, always dark.
+*/
+export const TRAIL_CONFIDENCE: Partial<
+  Record<GoproTrailConfidence, { key: Translations; chip: string; onVideo: string }>
+> = {
+  [GoproTrailConfidence.Medium]: {
+    key: 'gopro_trail_confidence_medium',
+    chip: 'border-warning-200 bg-warning-50 text-warning-900',
+    onVideo: 'text-[#ffeedd]',
+  },
+  [GoproTrailConfidence.Low]: {
+    key: 'gopro_trail_confidence_low',
+    chip: 'border-danger-200 bg-danger-50 text-danger-900',
+    onVideo: 'text-[#f9b5b5]',
+  },
 };
 
 // Seeking to the start of a segment can land a hair before it.

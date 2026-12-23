@@ -116,6 +116,31 @@ test('counts the videos while the conditions change', async ({ api, router, rend
     .toEqual({ goproHasHilight: true, goproMinAirtime: 0.8, goproMinSpeed: 40 / 3.6 });
 });
 
+test('counts once a slider rests, not at every step', async ({ api, router, render, settle, app }) => {
+  await router.goto(Route.search({}));
+  await render(Page, load);
+  await settle();
+  await app.search.openFilter('gopro_search');
+  await expect.poll(() => counts().total).toBe(5);
+  let requests = 0;
+  api.on({
+    searchAssetStatistics: ({ body }) => {
+      requests++;
+      return { json: { total: countVideos(body) } };
+    },
+  });
+
+  for (const speed of [5, 10, 15, 20, 25, 30, 35, 40]) {
+    drag('speed', speed);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+
+  await expect.poll(() => counts().total).toBe(1);
+  await settle();
+  // one for the total and one for each of the five buttons
+  expect(requests).toBe(6);
+});
+
 test('puts the sliders of air and impact back to 0.5 s and 6.5 G unless they are selected', async ({
   router,
   render,

@@ -53,11 +53,11 @@ export const getEventLists = ({ events }: GoproDataDto): GoproEventLists => ({
   ),
 });
 
-export type PipState = 'live' | 'done' | 'next' | 'later';
+export type MarkState = 'live' | 'done' | 'next' | 'later';
 
 /**
 Where playback is among the events of one tile: how many have happened, the one happening or just over
-(`live`, with `inProgress` while in the air), the next one, and the state of each numbered button.
+(`live`, with `inProgress` while in the air), the next one, and the state of each mark on the timeline.
 */
 export const getTileState = (events: GoproEvent[], time: number) => {
   let live = -1;
@@ -71,7 +71,7 @@ export const getTileState = (events: GoproEvent[], time: number) => {
     }
   }
   const next = events.findIndex((event) => event.t > time);
-  const pips = events.map((event, index): PipState => {
+  const states = events.map((event, index): MarkState => {
     if (index === live) {
       return 'live';
     }
@@ -85,26 +85,50 @@ export const getTileState = (events: GoproEvent[], time: number) => {
     live: live === -1 ? undefined : events[live],
     inProgress,
     next: next === -1 ? undefined : events[next],
-    pips,
+    states,
   };
 };
 
 /**
-The events just before and after `time`, of all kinds. `jumpedTo` is the time of the event last jumped to:
-right after a jump the video sits EVENT_LEAD_SECONDS before that event, and "next" would point at it again,
-so until it is reached, "next" is the first event after it.
+The marks of one lane of the timeline. Each is a button that reaches halfway to the marks beside it, so together
+they fill the lane and a click finds the nearest event, however close the events are. `left` and `width` are in
+percent of the lane, `position` is where the event is within its button.
 */
-export const getNeighbours = (lists: GoproEventLists, time: number, jumpedTo?: number) => {
-  const all = EVENT_KINDS.flatMap((kind) => lists[kind]).sort((a, b) => a.t - b.t);
+export const getEventMarks = (events: GoproEvent[], time: number, duration: number) => {
+  if (duration <= 0) {
+    return [];
+  }
+  const { states } = getTileState(events, time);
+  const at = events.map((event) => Math.min(100, Math.max(0, (event.t / duration) * 100)));
+  return events.map((event, index) => {
+    const left = index === 0 ? 0 : (at[index - 1] + at[index]) / 2;
+    const right = index === events.length - 1 ? 100 : (at[index] + at[index + 1]) / 2;
+    const width = right - left;
+    return { event, state: states[index], left, width, position: width > 0 ? ((at[index] - left) / width) * 100 : 50 };
+  });
+};
+
+/**
+The first of `events` after `time`. `jumpedTo` is the time of the event last jumped to: right after a jump the
+video sits EVENT_LEAD_SECONDS before that event, and "next" would point at it again, so until it is reached,
+"next" is the first event after it.
+*/
+export const getNextEvent = (events: GoproEvent[], time: number, jumpedTo?: number) => {
   const waiting = jumpedTo !== undefined && time < jumpedTo && time >= jumpedTo - EVENT_LEAD_SECONDS - 0.5;
   const after = waiting ? jumpedTo : time;
+  return events.find((event) => event.t > after);
+};
+
+/** The events just before and after `time`, of all kinds. For `jumpedTo` see getNextEvent. */
+export const getNeighbours = (lists: GoproEventLists, time: number, jumpedTo?: number) => {
+  const all = EVENT_KINDS.flatMap((kind) => lists[kind]).sort((a, b) => a.t - b.t);
   let previous: GoproEvent | undefined;
   for (const event of all) {
     if (event.t <= time) {
       previous = event;
     }
   }
-  return { previous, next: all.find((event) => event.t > after) };
+  return { previous, next: getNextEvent(all, time, jumpedTo) };
 };
 
 /** The per-second sensor value at a moment of the video, or null when there is none. */
@@ -149,7 +173,7 @@ export const getEventDetail = ($t: MessageFormatter, event: GoproEvent) => {
       return $t('gopro_sensor_loud_detail', { values: { db: formatDb(event.value) } });
     }
     case 'crash': {
-      return $t('gopro_sensor_crash_detail');
+      return $t('gopro_sensor_kind_crash');
     }
   }
 };
@@ -184,30 +208,27 @@ export const getEventLine = ($t: MessageFormatter, event: GoproEvent) => {
   return parts.join(' · ');
 };
 
-/** The name of a numbered button: "跳起來 · 第 2 次，0:49（點一下跳過去）". */
+/** The name of a tile or a mark on the timeline, as a button: "跳起來 · 第 2 次，0:49（點一下跳過去）". */
 export const getEventButtonLabel = ($t: MessageFormatter, event: GoproEvent) =>
   $t('gopro_sensor_jump_event', { values: { event: getEventLine($t, event), time: formatClock(event.t) } });
 
 const DANGER = {
   icon: 'text-danger',
-  solid: 'border-danger bg-danger text-light',
   soft: 'border-danger-200 bg-danger-50 text-danger-900',
 };
 
 /**
-Tailwind classes per kind for the icon, a solid fill (the event happening now) and a soft fill (events passed).
+Tailwind classes per kind for the icon and the marks, and a soft fill for the label of what is happening now.
 Immich's success and danger scales turn over in dark mode; pink has no Immich colour, so it says `dark:` itself.
 */
-export const EVENT_COLORS: Record<GoproEventKind, { icon: string; solid: string; soft: string }> = {
+export const EVENT_COLORS: Record<GoproEventKind, { icon: string; soft: string }> = {
   airtime: {
     icon: 'text-success',
-    solid: 'border-success bg-success text-light',
     soft: 'border-success-200 bg-success-50 text-success-900',
   },
   impact: DANGER,
   loud: {
     icon: 'text-pink-600 dark:text-pink-400',
-    solid: 'border-pink-600 bg-pink-600 text-white dark:border-pink-400 dark:bg-pink-400 dark:text-black',
     soft: 'border-pink-200 bg-pink-50 text-pink-900 dark:border-pink-900 dark:bg-pink-950 dark:text-pink-200',
   },
   crash: DANGER,

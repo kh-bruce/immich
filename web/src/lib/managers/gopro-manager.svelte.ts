@@ -1,3 +1,4 @@
+import { PersistedLocalStorage } from '#lib/utils/persisted.ts';
 import { browser } from '$app/env';
 
 export type GoproSectionKey = 'basic' | 'track' | 'hilight' | 'sensor';
@@ -13,8 +14,6 @@ type Sections = Record<GoproSectionKey, boolean>;
 
 const ACTION_MODE_KEY = 'gopro-action-mode';
 const SECTIONS_KEY = 'gopro-sections';
-const TRAIL_BAR_KEY = 'gopro-trail-bar';
-const TILES_KEY = 'gopro-tiles';
 
 // Only HiLight starts open (user, 2026-12-04).
 const defaultSections = (): Sections => ({ basic: false, track: false, hilight: true, sensor: false });
@@ -38,34 +37,6 @@ const write = (key: string, value: unknown) => {
   if (browser) {
     sessionStorage.setItem(key, JSON.stringify(value));
   }
-};
-
-// The trail bar is a viewing preference, kept like Immich's video preferences (loop, autoplay) in the browser.
-const readTrailBar = () => {
-  if (!browser) {
-    return true;
-  }
-  return localStorage.getItem(TRAIL_BAR_KEY) !== 'false';
-};
-
-// The tiles on the video are viewing preferences too; each one is off until it is turned on.
-const readTiles = (): Tiles => {
-  const tiles = defaultTiles();
-  if (!browser) {
-    return tiles;
-  }
-  try {
-    const stored: unknown = JSON.parse(localStorage.getItem(TILES_KEY) ?? 'null');
-    for (const key of GOPRO_TILE_KEYS) {
-      const value = (stored as Record<string, unknown> | null)?.[key];
-      if (typeof value === 'boolean') {
-        tiles[key] = value;
-      }
-    }
-  } catch {
-    // a broken value means the defaults
-  }
-  return tiles;
 };
 
 const readSections = (): Sections => {
@@ -94,20 +65,23 @@ const FOLLOW_INTERVAL_MS = 66;
 /** How long the pointer has to rest before the viewer's buttons and bars fade out in trail mode. */
 export const IMMERSIVE_IDLE_MS = 3000;
 
+/** The button in the header of the info panel that turns Action mode on and off. */
+export const GOPRO_ACTION_TOGGLE_ID = 'gopro-action-toggle';
+
 /** Elements that keep the viewer's buttons and bars shown while the pointer is on them. */
 export const KEEP_UI_SELECTOR = '[data-gopro-keep-ui]';
 
 class GoproManager {
   #actionMode = $state(read(ACTION_MODE_KEY) === true);
   #sections = $state(readSections());
-  #focusToggle = false;
 
   #player: GoproPlayer | undefined;
   #playerAssetId = $state<string>();
   #currentTime = $state(0);
 
-  #trailBar = $state(readTrailBar());
-  #tiles = $state(readTiles());
+  // Viewing preferences, kept in the browser like Immich's own (loop, autoplay).
+  #trailBar = new PersistedLocalStorage<boolean>('gopro-trail-bar', true);
+  #tiles = new PersistedLocalStorage<Tiles>('gopro-tiles', defaultTiles(), { upgrade: 'merge' });
   #uiHidden = $state(false);
 
   /**
@@ -185,26 +159,20 @@ class GoproManager {
 
   /** Whether the progress bar shows the trails of a GoPro video (the player's settings menu). */
   get trailBar() {
-    return this.#trailBar;
+    return this.#trailBar.current;
   }
 
   set trailBar(value: boolean) {
-    this.#trailBar = value;
-    if (browser) {
-      localStorage.setItem(TRAIL_BAR_KEY, String(value));
-    }
+    this.#trailBar.current = value;
   }
 
   /** Which tiles the video shows in its top left corner (the player's settings menu). */
   get tiles(): Readonly<Tiles> {
-    return this.#tiles;
+    return this.#tiles.current;
   }
 
   setTile(key: GoproTileKey, value: boolean) {
-    this.#tiles[key] = value;
-    if (browser) {
-      localStorage.setItem(TILES_KEY, JSON.stringify(this.#tiles));
-    }
+    this.#tiles.current = { ...this.#tiles.current, [key]: value };
   }
 
   /** True while the viewer's buttons and bars are faded out (see `startImmersive`). */
@@ -272,16 +240,8 @@ class GoproManager {
     write(ACTION_MODE_KEY, value);
   }
 
-  /** The detail panel swaps its header when the mode changes, so the new toggle takes the focus back. */
-  toggleActionMode({ keepFocus = false } = {}) {
-    this.#focusToggle = keepFocus;
+  toggleActionMode() {
     this.actionMode = !this.actionMode;
-  }
-
-  takeToggleFocus() {
-    const focus = this.#focusToggle;
-    this.#focusToggle = false;
-    return focus;
   }
 
   isOpen(key: GoproSectionKey) {
@@ -297,17 +257,14 @@ class GoproManager {
     if (browser) {
       sessionStorage.removeItem(ACTION_MODE_KEY);
       sessionStorage.removeItem(SECTIONS_KEY);
-      localStorage.removeItem(TRAIL_BAR_KEY);
-      localStorage.removeItem(TILES_KEY);
     }
     this.#actionMode = false;
     this.#sections = defaultSections();
-    this.#focusToggle = false;
     this.#player = undefined;
     this.#playerAssetId = undefined;
     this.#currentTime = 0;
-    this.#trailBar = true;
-    this.#tiles = defaultTiles();
+    this.#trailBar.current = true;
+    this.#tiles.current = defaultTiles();
     this.#uiHidden = false;
   }
 }

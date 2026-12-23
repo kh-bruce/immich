@@ -35,6 +35,7 @@ export const getEventCounts = ({ events }: GoproDataDto) => ({
   airtime: events.airtime.length,
   impacts: events.impacts.length,
   loud: events.loud.length,
+  crashes: events.crashes.length,
 });
 
 /** Linear interpolation in a series sampled at `times` (sorted); the ends are held. */

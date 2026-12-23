@@ -2,6 +2,7 @@
   import '#lib/components/asset-viewer/immich-time-range.ts';
   import GoproTrailIcon from '#lib/components/gopro/GoproTrailIcon.svelte';
   import {
+    TRAIL_CONFIDENCE,
     getTrailBarBackground,
     getTrailBarPieceAt,
     getTrailBarPieces,
@@ -84,17 +85,6 @@
     return () => observer.disconnect();
   });
 
-  // Like the trail list, a sure match needs no label (user, 2026-12-04).
-  const CONFIDENCE = {
-    [GoproTrailConfidence.Medium]: { key: 'gopro_trail_confidence_medium', class: 'text-[#ffeedd]' },
-    [GoproTrailConfidence.Low]: { key: 'gopro_trail_confidence_low', class: 'text-[#f9b5b5]' },
-  } as const;
-
-  const getConfidence = (segment: GoproTrailSegmentDto) =>
-    segment.confidence === GoproTrailConfidence.Medium || segment.confidence === GoproTrailConfidence.Low
-      ? CONFIDENCE[segment.confidence]
-      : undefined;
-
   const getDetail = (segment: GoproTrailSegmentDto) => {
     const times = `${formatClock(segment.start)}–${formatClock(segment.end)}`;
     if (segment.confidence !== GoproTrailConfidence.Low || segment.alternatives.length === 0) {
@@ -157,7 +147,7 @@
     onrangeupdate={(event: Event) => (played = (event as CustomEvent<number>).detail)}
   >
     {#if hovered && hoveredSegment}
-      {const confidence = $derived(getConfidence(hoveredSegment))}
+      {const confidence = $derived(hoveredSegment.confidence ? TRAIL_CONFIDENCE[hoveredSegment.confidence] : undefined)}
       <div
         slot="preview"
         class="mb-1 rounded-lg border border-[#404040] bg-[#212121]/95 px-2.5 py-1.5 text-start text-xs/normal whitespace-nowrap text-[#e5e7eb]"
@@ -167,7 +157,7 @@
           <GoproTrailIcon style={hovered.style === 'unknown' ? 'none' : hovered.style} size={12} />
           <span class="font-medium">{getTrailLabel($t, hoveredSegment)}</span>
           {#if confidence}
-            <span class={confidence.class}>· {$t(confidence.key)}</span>
+            <span class={confidence.onVideo}>· {$t(confidence.key)}</span>
           {/if}
         </div>
         <div class="text-[#99a1af] tabular-nums">{getDetail(hoveredSegment)}</div>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import GoproLazyTrackMap from '#lib/components/gopro/GoproLazyTrackMap.svelte';
-  import { goproManager } from '#lib/managers/gopro-manager.svelte.ts';
+  import { GOPRO_ACTION_TOGGLE_ID, goproManager } from '#lib/managers/gopro-manager.svelte.ts';
   import { getAssetGoproQuery } from '#lib/queries/gopro.query.ts';
   import { getTrackSummary } from '#lib/utils/gopro.ts';
   import { AssetTypeEnum, type AssetResponseDto } from '@immich/sdk';
@@ -23,6 +23,12 @@
   const goproQuery = createQuery(() => ({ ...getAssetGoproQuery(asset.id), enabled: isVideo }));
   const data = $derived(isVideo ? goproQuery.data : undefined);
 
+  // This button goes away with the regular info, so the focus moves to the one that turns the mode off again.
+  const openActionMode = () => {
+    document.querySelector<HTMLElement>(`#${GOPRO_ACTION_TOGGLE_ID}`)?.focus();
+    goproManager.toggleActionMode();
+  };
+
   // While a video's data loads, keep the location map hidden so it does not flash in and out again.
   $effect(() => onTrackChange?.(isVideo && (goproQuery.isPending || !!data?.track)));
 </script>
@@ -35,12 +41,7 @@
     </div>
     <GoproLazyTrackMap assetId={asset.id} track={data.track} trails={data.trails} />
     <div class="px-4 pt-4">
-      <Button
-        fullWidth
-        shape="semi-round"
-        leadingIcon={mdiRunFast}
-        onclick={() => goproManager.toggleActionMode({ keepFocus: true })}
-      >
+      <Button fullWidth shape="semi-round" leadingIcon={mdiRunFast} onclick={openActionMode}>
         {$t('gopro_open_action_mode')}
       </Button>
       <p class="pt-2 text-center text-sm text-muted">{$t('gopro_open_action_mode_hint')}</p>

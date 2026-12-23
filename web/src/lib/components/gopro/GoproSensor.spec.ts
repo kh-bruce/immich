@@ -16,13 +16,10 @@ const show = async (data: GoproDataDto = goproData()) => {
   return player;
 };
 
-const pips = (kind: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>(`[data-gopro-event-tile="${CSS.escape(kind)}"] button`)].map(
-    (button) => ({
-      text: button.textContent?.trim(),
-      pip: button.dataset.pip,
-    }),
-  );
+const lane = (kind: string) => [
+  ...document.querySelectorAll<HTMLButtonElement>(`[data-gopro-event-lane="${CSS.escape(kind)}"] button`),
+];
+const marks = (kind: string) => lane(kind).map((button) => button.dataset.mark);
 const text = (selector: string) => document.querySelector(selector)?.textContent?.replaceAll(/\s+/g, ' ').trim();
 
 describe('GoproSensorSection', () => {
@@ -50,23 +47,23 @@ describe('GoproSensorSection', () => {
     await expect.element(page.getByRole('img', { name: 'gopro_sensor_altitude_label' })).toHaveTextContent('762 671');
   });
 
-  it('counts the events in four tiles, with a button per event', async () => {
+  it('counts the events in four tiles, with a mark per event on the timeline', async () => {
     await show();
 
-    await expect.element(page.getByText('gopro_sensor_airtime', { exact: true })).toBeVisible();
-    expect(pips('airtime').map(({ text }) => text)).toEqual(['1', '2', '3', '4', '5']);
-    expect(pips('impact')).toHaveLength(4);
-    expect(pips('loud')).toHaveLength(5);
-    expect(pips('crash')).toHaveLength(0);
+    await expect.element(page.getByText('gopro_sensor_kind_airtime', { exact: true })).toBeVisible();
+    expect(text('[data-gopro-event-tile="airtime"] [data-gopro-event-total]')).toBe('/ 5');
+    expect(marks('airtime')).toEqual(['next', 'later', 'later', 'later', 'later']);
+    expect(marks('impact')).toHaveLength(4);
+    expect(marks('loud')).toHaveLength(5);
+    expect(marks('crash')).toHaveLength(0);
     await expect.element(page.getByText('gopro_sensor_no_crash')).toBeVisible();
-    expect(pips('airtime')[0].pip).toBe('next');
   });
 
   it('marks the event happening now', async () => {
     const player = await show();
 
     player.playTo(14.5);
-    await expect.poll(() => pips('airtime')[0].pip).toBe('live');
+    await expect.poll(() => marks('airtime')[0]).toBe('live');
     expect(text('[data-gopro-event-tile="airtime"] [data-gopro-event-live]')).toBe('gopro_sensor_in_air');
     expect(text('[data-gopro-event-tile="airtime"] [data-gopro-event-done]')).toBe('1');
 
@@ -80,9 +77,35 @@ describe('GoproSensorSection', () => {
   it('jumps to 1.5 seconds before an event', async () => {
     const player = await show();
 
-    const second = document.querySelectorAll<HTMLButtonElement>('[data-gopro-event-tile="impact"] button')[1];
-    await userEvent.click(second);
+    await userEvent.click(lane('impact')[1]);
     expect(player.currentTime).toBeCloseTo(32.61);
+  });
+
+  it('jumps to the next event of its kind with a click on a tile, again and again', async () => {
+    const player = await show();
+    // The styles that make this button cover the tile are not loaded here.
+    const jumpButton = (kind: string) =>
+      document.querySelector<HTMLButtonElement>(
+        `[data-gopro-event-tile="${CSS.escape(kind)}"] [data-gopro-event-jump]`,
+      );
+
+    // airtime 1 to 3, without waiting for the video to reach them
+    for (const start of [14.33, 49.83, 56.05]) {
+      await userEvent.click(jumpButton('airtime')!);
+      expect(player.currentTime).toBeCloseTo(start - 1.5);
+    }
+
+    // another kind goes on from there, and so does the first one after that
+    await userEvent.click(jumpButton('impact')!);
+    const impact = player.currentTime;
+    expect(impact).toBeGreaterThan(54.55);
+    await userEvent.click(jumpButton('airtime')!);
+    expect(player.currentTime).toBeGreaterThan(impact - 1.5);
+
+    // nothing to jump to: no crashes, or all of them over
+    expect(jumpButton('crash')).toBeNull();
+    player.playTo(100);
+    await expect.poll(() => jumpButton('airtime')).toBeNull();
   });
 
   it('steps through the events with the previous and next rows', async () => {
@@ -102,22 +125,31 @@ describe('GoproSensorSection', () => {
     await show();
 
     await expect.element(page.getByText('gopro_sensor_other')).toBeVisible();
-    expect(document.querySelectorAll('[data-gopro-sensor-other] dt')).toHaveLength(7);
+    expect(document.querySelectorAll('[data-gopro-sensor-other] dt')).toHaveLength(5);
+  });
+
+  it('leaves out the timeline when nothing happened', async () => {
+    await show(goproData({ events: { airtime: [], impacts: [], loud: [], crashes: [] } }));
+
+    await expect.element(page.getByText('gopro_sensor_kind_airtime', { exact: true })).toBeVisible();
+    expect(document.querySelector('[data-gopro-event-timeline]')).toBeNull();
   });
 
   it('leaves out the gauges without a GPS track', async () => {
     await show(goproData({ gps: null, track: null }));
 
-    await expect.element(page.getByText('gopro_sensor_airtime', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('gopro_sensor_kind_airtime', { exact: true })).toBeVisible();
     expect(document.querySelector('[data-gopro-gauges]')).toBeNull();
   });
 
-  it('shows numbered buttons for possible crashes', async () => {
+  it('says how many possible crashes there are before the video reaches them', async () => {
     const data = goproData();
     await show({ ...data, events: { ...data.events, crashes: [{ t: 50, g: 8.5, speedBefore: 9.99 }] } });
 
-    await expect.element(page.getByText('gopro_sensor_crashes')).toBeVisible();
-    expect(pips('crash')).toEqual([{ text: '1', pip: 'next' }]);
+    await expect.element(page.getByText('gopro_sensor_kind_crash', { exact: true })).toBeVisible();
+    expect(text('[data-gopro-event-tile="crash"] [data-gopro-event-done]')).toBe('0');
+    expect(text('[data-gopro-event-tile="crash"] [data-gopro-event-total]')).toBe('/ 1');
+    expect(marks('crash')).toEqual(['next']);
     await expect.element(page.getByText('gopro_sensor_no_crash')).not.toBeInTheDocument();
   });
 });

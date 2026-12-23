@@ -2,10 +2,10 @@
   import GoproTrailIcon from '#lib/components/gopro/GoproTrailIcon.svelte';
   import { goproManager } from '#lib/managers/gopro-manager.svelte.ts';
   import { getAssetGoproTrailsQuery } from '#lib/queries/gopro.query.ts';
-  import { getSegmentIndexAt, getTrailDataDay, getTrailRows } from '#lib/utils/gopro-trails.ts';
-  import { GoproTrailConfidence, type GoproTrailSegmentDto } from '@immich/sdk';
+  import { TRAIL_CONFIDENCE, getSegmentIndexAt, getTrailDataDay, getTrailRows } from '#lib/utils/gopro-trails.ts';
+  import type { GoproTrailSegmentDto } from '@immich/sdk';
   import { createQuery } from '@tanstack/svelte-query';
-  import { t, type Translations } from 'svelte-i18n';
+  import { t } from 'svelte-i18n';
 
   // "Whistler trails" in the track section of Action mode (gopro/SPEC.md, section 4). The row playing now is
   // marked; a click jumps to the start of the row. Unnamed ways and time off the trails are gray rows with
@@ -24,19 +24,6 @@
 
   const rows = $derived(getTrailRows($t, segments));
   const active = $derived(getSegmentIndexAt(segments, goproManager.getTime(assetId) ?? 0));
-
-  // Only a match that is not sure gets a label (user, 2026-12-04). Immich's warning and danger scales turn
-  // over in dark mode.
-  const CONFIDENCE: Partial<Record<GoproTrailConfidence, { key: Translations; class: string }>> = {
-    [GoproTrailConfidence.Medium]: {
-      key: 'gopro_trail_confidence_medium',
-      class: 'border-warning-200 bg-warning-50 text-warning-900',
-    },
-    [GoproTrailConfidence.Low]: {
-      key: 'gopro_trail_confidence_low',
-      class: 'border-danger-200 bg-danger-50 text-danger-900',
-    },
-  };
 </script>
 
 <p class="px-4 pt-4 pb-1 text-sm text-muted">{$t('gopro_trail_title')}</p>
@@ -59,12 +46,12 @@
           <GoproTrailIcon style={row.named ? row.style : 'gap'} />
         </span>
         {#if row.named}
-          {const confidence = $derived(row.confidence ? CONFIDENCE[row.confidence] : undefined)}
+          {const confidence = $derived(row.confidence ? TRAIL_CONFIDENCE[row.confidence] : undefined)}
           <span class="flex min-w-0 flex-1 flex-col gap-0.5">
             <span class="flex items-start justify-between gap-2">
               <span class="min-w-0 font-medium wrap-break-word">{row.name}</span>
               {#if confidence}
-                <span class="shrink-0 rounded-lg border px-2 text-xs/5 font-medium {confidence.class}">
+                <span class="shrink-0 rounded-lg border px-2 text-xs/5 font-medium {confidence.chip}">
                   {$t(confidence.key)}
                 </span>
               {/if}

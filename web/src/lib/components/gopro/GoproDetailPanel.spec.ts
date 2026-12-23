@@ -33,7 +33,6 @@ test('shows the sections for a GoPro video', async ({ api, settle }) => {
   await expect.element(page.getByRole('button', { name: /^gopro_section_sensor\b/ })).toBeVisible();
   await expect.element(page.getByRole('status')).not.toBeInTheDocument();
   await expect.element(page.getByRole('textbox')).not.toBeInTheDocument();
-  await expect.element(page.getByRole('button', { name: 'gopro_action_mode' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('shows only the notice for a video without GoPro data', async ({ api, settle }) => {

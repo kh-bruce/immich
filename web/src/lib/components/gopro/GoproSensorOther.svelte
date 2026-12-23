@@ -26,7 +26,7 @@
     const wind = at('wind');
     const wet = at('micWet');
 
-    let gValue = g === null ? NONE : `${g.toFixed(1)} g`;
+    let gValue = g === null ? NONE : `${g.toFixed(1)} G`;
     if (g !== null && stats.maxG !== null) {
       gValue = $t('gopro_sensor_g_value', { values: { g: g.toFixed(1), max: stats.maxG.toFixed(1) } });
     }
@@ -55,19 +55,6 @@
               }),
       },
       { label: $t('gopro_sensor_lean'), value: leanValue },
-      {
-        label: $t('gopro_sensor_acceleration'),
-        value:
-          stats.rawPeakG === null
-            ? NONE
-            : $t('gopro_sensor_acceleration_value', { values: { g: stats.rawPeakG.toFixed(1) } }),
-      },
-      {
-        label: $t('gopro_sensor_airtime_time'),
-        value: $t('gopro_sensor_airtime_value', {
-          values: { total: stats.airtimeTotal.toFixed(2), longest: stats.airtimeLongest.toFixed(2) },
-        }),
-      },
       // The camera's wind meter, 0 to 100 (gopro/PART1.md, step 2).
       { label: $t('gopro_sensor_wind'), value: wind === null ? NONE : `${Math.round(wind)} / 100` },
       { label: $t('gopro_sensor_mic_wet'), value: wet === null ? NONE : wet ? $t('yes') : $t('no') },

@@ -30,15 +30,6 @@ describe('goproManager', () => {
     expect(localStorage.getItem('gopro-sections')).toBeNull();
   });
 
-  it('hands the focus to the new toggle once', () => {
-    goproManager.toggleActionMode({ keepFocus: true });
-    expect(goproManager.takeToggleFocus()).toBe(true);
-    expect(goproManager.takeToggleFocus()).toBe(false);
-
-    goproManager.toggleActionMode();
-    expect(goproManager.takeToggleFocus()).toBe(false);
-  });
-
   describe('player', () => {
     it('follows the playback position of the attached video only', () => {
       const player = new FakePlayer();
@@ -103,7 +94,6 @@ describe('goproManager', () => {
     expect(JSON.parse(localStorage.getItem('gopro-tiles')!)).toEqual({ trail: false, speed: true, altitude: false });
 
     goproManager.reset();
-    expect(localStorage.getItem('gopro-tiles')).toBeNull();
     expect(goproManager.tiles.speed).toBe(false);
   });
 

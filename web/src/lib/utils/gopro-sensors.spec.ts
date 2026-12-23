@@ -5,7 +5,9 @@ import {
   getEventDetail,
   getEventLine,
   getEventLists,
+  getEventMarks,
   getNeighbours,
+  getNextEvent,
   getSeriesValue,
   getSpeedScale,
   getTileState,
@@ -58,7 +60,7 @@ describe('gopro sensor utils', () => {
       done: 0,
       live: undefined,
       next: lists.airtime[0],
-      pips: ['next', 'later', 'later', 'later', 'later'],
+      states: ['next', 'later', 'later', 'later', 'later'],
     });
 
     // In the air, then "just now" for 3 seconds after landing.
@@ -68,10 +70,30 @@ describe('gopro sensor utils', () => {
       done: 1,
       live: undefined,
       next: lists.airtime[1],
-      pips: ['done', 'next', 'later', 'later', 'later'],
+      states: ['done', 'next', 'later', 'later', 'later'],
     });
 
     expect(getTileState(lists.airtime, 100)).toMatchObject({ done: 5, live: undefined, next: undefined });
+  });
+
+  it('fills a lane of the timeline with the buttons of its events', () => {
+    const at = (t: number, index: number) => ({ kind: 'impact' as const, index, t, end: t, value: 5 });
+    const marks = getEventMarks([at(10, 1), at(20, 2), at(20, 3), at(90, 4)], 15, 100);
+
+    // each reaches halfway to its neighbours, also when two events are at the same moment
+    expect(marks.map(({ left, width }) => [left, left + width])).toEqual([
+      [0, 15],
+      [15, 20],
+      [20, 55],
+      [55, 100],
+    ]);
+    // the marks are where the events are
+    const places = marks.map(({ left, width, position }) => left + (width * position) / 100);
+    expect(places.map((place) => Math.round(place * 1000) / 1000)).toEqual([10, 20, 20, 90]);
+    expect(marks.map(({ state }) => state)).toEqual(['done', 'next', 'later', 'later']);
+
+    expect(getEventMarks([], 0, 100)).toEqual([]);
+    expect(getEventMarks([at(0, 1)], 0, 0)).toEqual([]);
   });
 
   it('finds the previous and next event of any kind', () => {
@@ -89,6 +111,14 @@ describe('gopro sensor utils', () => {
     expect(at(28.3)).toEqual(['airtime 1', 'loud 2']);
     // Far from the event jumped to, it does not matter any more.
     expect(at(20, 29.8)).toEqual(['airtime 1', 'loud 2']);
+  });
+
+  it('finds the next event of one kind, and moves on right after a jump', () => {
+    const at = (time: number, jumpedTo?: number) => getNextEvent(lists.airtime, time, jumpedTo)?.index;
+    expect(at(0)).toBe(1);
+    expect(at(48.33, 49.83)).toBe(3);
+    expect(at(68.42, 69.92)).toBeUndefined();
+    expect(at(80)).toBeUndefined();
   });
 
   it('steps past events at the same moment', () => {
